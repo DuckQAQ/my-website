@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PawSocial · 宠物星球</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+/* ════════════════════════════════════════════
+   DESIGN TOKENS
+════════════════════════════════════════════ */
+:root {
+  --orange:#FF6B35; --peach:#FFB347; --cream:#FFF8F0;
+  --warm:#FFF0E0; --brown:#8B5E3C; --softbrown:#C68B5A;
+  --dark:#2D1B0E; --green:#6BCB77; --blue:#4ECDC4;
+  --purple:#C77DFF; --pink:#FF85A1; --red:#FF4560;
+  --shadow:rgba(139,94,60,0.12);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Nunito',sans-serif;background:var(--cream);color:var(--dark);min-height:100vh;overflow-x:hidden;}
+
+/* ════════════════════════════════════════════
+   PAGE SYSTEM
+════════════════════════════════════════════ */
+.page{display:none;min-height:100vh;}
+.page.active{display:block;}
+#page-map{display:none;position:fixed;inset:0;z-index:10;}
+#page-map.active{display:block;}
+
+/* ════════════════════════════════════════════
+   SIDEBAR
+════════════════════════════════════════════ */
+.sidebar{
+  position:fixed;left:0;top:0;width:240px;height:100vh;
+  background:white;border-right:2px solid rgba(139,94,60,0.08);
+  display:flex;flex-direction:column;padding:24px 16px;
+  z-index:1000;box-shadow:4px 0 24px var(--shadow);
+}
+.logo{display:flex;align-items:center;gap:10px;padding:8px 12px 24px;border-bottom:2px dashed rgba(139,94,60,0.15);margin-bottom:20px;}
+.logo-icon{width:42px;height:42px;background:linear-gradient(135deg,var(--orange),var(--peach));border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 4px 12px rgba(255,107,53,0.3);}
+.logo-text{font-family:'Fredoka One',cursive;font-size:22px;color:var(--orange);line-height:1;}
+.logo-sub{font-size:11px;color:var(--softbrown);font-weight:600;}
+.nav-item{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;cursor:pointer;transition:all 0.2s;font-weight:700;font-size:15px;color:#8B7355;margin-bottom:4px;user-select:none;}
+.nav-item:hover{background:var(--warm);color:var(--orange);transform:translateX(4px);}
+.nav-item.active{background:linear-gradient(135deg,rgba(255,107,53,0.12),rgba(255,179,71,0.08));color:var(--orange);border:1.5px solid rgba(255,107,53,0.2);}
+.nav-icon{font-size:20px;width:28px;text-align:center;}
+.nav-badge{margin-left:auto;background:var(--orange);color:white;font-size:11px;font-weight:800;padding:2px 7px;border-radius:20px;}
+.sidebar-footer{margin-top:auto;padding-top:16px;border-top:2px dashed rgba(139,94,60,0.15);}
+.user-card{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:var(--warm);cursor:pointer;transition:all 0.2s;}
+.user-card:hover{background:rgba(255,107,53,0.1);}
+.uavatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--peach),var(--orange));display:flex;align-items:center;justify-content:center;font-size:18px;border:2px solid var(--orange);flex-shrink:0;}
+
+/* ════════════════════════════════════════════
+   MAIN CONTENT AREA
+════════════════════════════════════════════ */
+.main-content{margin-left:240px;padding:0;}
+
+/* ════════════════════════════════════════════
+   MOBILE BOTTOM NAV
+════════════════════════════════════════════ */
+.mob-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:white;border-top:2px solid rgba(139,94,60,0.08);padding:8px 0 16px;z-index:999;justify-content:space-around;box-shadow:0 -4px 20px var(--shadow);}
+.mob-btn{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;cursor:pointer;font-family:'Nunito',sans-serif;font-weight:700;font-size:10px;color:var(--softbrown);padding:4px 12px;transition:all 0.2s;}
+.mob-btn .micon{font-size:22px;}
+.mob-btn.active{color:var(--orange);}
+.mob-dot{width:5px;height:5px;background:var(--orange);border-radius:50%;margin-top:-2px;}
+
+/* ════════════════════════════════════════════
+   SHARED COMPONENTS
+════════════════════════════════════════════ */
+.btn-primary{background:linear-gradient(135deg,var(--orange),var(--peach));color:white;border:none;border-radius:13px;padding:11px 22px;font-family:'Nunito',sans-serif;font-weight:900;font-size:14px;cursor:pointer;box-shadow:0 4px 14px rgba(255,107,53,0.3);transition:all 0.2s;}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 7px 20px rgba(255,107,53,0.4);}
+.btn-outline{background:white;color:var(--brown);border:2px solid rgba(139,94,60,0.2);border-radius:13px;padding:11px 22px;font-family:'Nunito',sans-serif;font-weight:800;font-size:14px;cursor:pointer;transition:all 0.2s;}
+.btn-outline:hover{border-color:var(--orange);color:var(--orange);}
+.card{background:white;border-radius:20px;box-shadow:0 4px 20px var(--shadow);border:1.5px solid rgba(139,94,60,0.06);}
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+.section-title{font-family:'Fredoka One',cursive;font-size:20px;color:var(--dark);display:flex;align-items:center;gap:8px;}
+.section-more{font-size:13px;font-weight:800;color:var(--orange);cursor:pointer;padding:6px 14px;border-radius:10px;transition:all 0.2s;}
+.section-more:hover{background:rgba(255,107,53,0.1);}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:20px;cursor:pointer;font-family:'Nunito',sans-serif;font-weight:700;font-size:13px;border:2px solid rgba(139,94,60,0.15);background:white;color:var(--brown);transition:all 0.2s;}
+.chip:hover{border-color:var(--orange);color:var(--orange);}
+.chip.active{background:rgba(255,107,53,0.1);border-color:var(--orange);color:var(--orange);}
+
+/* ════════════════════════════════════════════
+   PAGE: AUTH
+════════════════════════════════════════════ */
+#page-auth{display:flex;min-height:100vh;}
+.auth-left{flex:1;background:linear-gradient(145deg,#FF6B35 0%,#FFB347 50%,#FF85A1 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 48px;position:relative;overflow:hidden;}
+.auth-blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:0.25;}
+.auth-blob1{width:300px;height:300px;background:#fff;top:-80px;left:-80px;}
+.auth-blob2{width:200px;height:200px;background:var(--purple);bottom:-40px;right:-40px;}
+.auth-brand{position:relative;text-align:center;color:white;margin-bottom:40px;}
+.auth-brand-icon{width:80px;height:80px;background:rgba(255,255,255,0.2);backdrop-filter:blur(10px);border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:42px;margin:0 auto 16px;border:2px solid rgba(255,255,255,0.3);box-shadow:0 8px 32px rgba(0,0,0,0.1);animation:floatY 4s ease-in-out infinite;}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.auth-brand-name{font-family:'Fredoka One',cursive;font-size:42px;line-height:1;margin-bottom:6px;}
+.auth-brand-sub{font-size:16px;font-weight:700;opacity:0.85;}
+.auth-features{position:relative;display:flex;flex-direction:column;gap:14px;width:100%;max-width:340px;}
+.auth-feature{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,0.15);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.25);border-radius:16px;padding:13px 18px;color:white;animation:slideInL 0.5s ease backwards;}
+.auth-feature:nth-child(1){animation-delay:0.1s}.auth-feature:nth-child(2){animation-delay:0.2s}.auth-feature:nth-child(3){animation-delay:0.3s}.auth-feature:nth-child(4){animation-delay:0.4s}
+@keyframes slideInL{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:translateX(0)}}
+.auth-feature-emoji{font-size:26px;}
+.auth-feature-text{font-weight:700;font-size:14px;}
+.auth-feature-desc{font-size:12px;opacity:0.8;font-weight:600;}
+.auth-right{width:480px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 48px;background:white;overflow-y:auto;}
+.auth-form-wrap{width:100%;max-width:380px;}
+.auth-toggle-row{display:flex;background:var(--warm);border-radius:14px;padding:4px;margin-bottom:28px;}
+.auth-toggle-btn{flex:1;padding:10px;border-radius:11px;border:none;background:none;font-family:'Nunito',sans-serif;font-weight:800;font-size:14px;cursor:pointer;color:var(--softbrown);transition:all 0.25s;}
+.auth-toggle-btn.active{background:white;color:var(--orange);box-shadow:0 4px 12px var(--shadow);}
+.auth-title{font-family:'Fredoka One',cursive;font-size:28px;color:var(--dark);margin-bottom:4px;}
+.auth-subtitle{font-size:14px;color:var(--softbrown);font-weight:600;margin-bottom:24px;}
+.input-group{margin-bottom:16px;}
+.input-label{display:block;font-weight:800;font-size:13px;color:var(--brown);margin-bottom:6px;}
+.input-wrap{position:relative;}
+.input-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:18px;pointer-events:none;}
+.form-input{width:100%;padding:13px 14px 13px 44px;border:2px solid rgba(139,94,60,0.15);border-radius:14px;font-family:'Nunito',sans-serif;font-weight:700;font-size:14px;color:var(--dark);background:var(--cream);outline:none;transition:all 0.2s;}
+.form-input:focus{border-color:var(--orange);background:white;box-shadow:0 0 0 4px rgba(255,107,53,0.1);}
+.toggle-pw{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:18px;opacity:0.5;transition:opacity 0.2s;}
+.toggle-pw:hover{opacity:1;}
+.pet-row-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+.pet-chip{display:flex;align-items:center;gap:5px;padding:7px 13px;border-radius:20px;border:2px solid rgba(139,94,60,0.15);background:var(--cream);cursor:pointer;font-family:'Nunito',sans-serif;font-weight:700;font-size:13px;color:var(--brown);transition:all 0.2s;}
+.pet-chip:hover{border-color:var(--orange);color:var(--orange);}
+.pet-chip.selected{background:rgba(255,107,53,0.1);border-color:var(--orange);color:var(--orange);}
+.or-div{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--softbrown);font-weight:700;font-size:13px;}
+.or-line{flex:1;height:1px;background:rgba(139,94,60,0.15);}
+.social-row{display:flex;gap:10px;margin-bottom:18px;}
+.social-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:14px;border:2px solid rgba(139,94,60,0.15);background:white;font-family:'Nunito',sans-serif;font-weight:800;font-size:13px;cursor:pointer;color:var(--dark);transition:all 0.2s;}
+.social-btn:hover{border-color:var(--orange);transform:translateY(-2px);}
+.submit-btn{width:100%;padding:15px;background:linear-gradient(135deg,var(--orange),var(--peach));color:white;border:none;border-radius:14px;font-family:'Nunito',sans-serif;font-weight:900;font-size:16px;cursor:pointer;transition:all 0.2s;box-shadow:0 6px 20px rgba(255,107,53,0.35);margin-bottom:14px;}
+.submit-btn:hover{transform:translateY(-2px);box-shadow:0 8px 26px rgba(255,107,53,0.45);}
+.terms-text{text-align:center;font-size:12px;color:var(--softbrown);font-weight:600;line-height:1.6;}
+.terms-text a{color:var(--orange);text-decoration:none;font-weight:800;}
+.strength-bar{height:4px;border-radius:4px;background:rgba(139,94,60,0.1);margin-top:6px;overflow:hidden;}
+.strength-fill{height:100%;border-radius:4px;transition:all 0.3s;width:0%;}
+.input-hint{font-size:11px;font-weight:700;margin-top:5px;color:var(--softbrown);}
+.success-screen{display:none;text-align:center;animation:fadeUp 0.5s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.success-icon{width:80px;height:80px;background:linear-gradient(135deg,var(--green),var(--blue));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:40px;margin:0 auto 20px;box-shadow:0 8px 24px rgba(107,203,119,0.4);animation:bounce 0.6s cubic-bezier(0.68,-0.55,0.265,1.55);}
+@keyframes bounce{from{transform:scale(0)}to{transform:scale(1)}}
+
+/* ════════════════════════════════════════════
+   PAGE: FEED (HOME)
+════════════════════════════════════════════ */
+.feed-wrap{padding:24px 32px;display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:start;}
+.stories-row{display:flex;gap:14px;padding:8px 0 20px;overflow-x:auto;scrollbar-width:none;}
+.stories-row::-webkit-scrollbar{display:none;}
+.story-item{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;flex-shrink:0;}
+.story-ring{width:62px;height:62px;border-radius:50%;padding:2.5px;background:linear-gradient(135deg,var(--orange),var(--pink),var(--purple));box-shadow:0 4px 12px rgba(255,107,53,0.25);transition:transform 0.2s;}
+.story-ring:hover{transform:scale(1.08);}
+.story-ring.seen{background:linear-gradient(135deg,#ccc,#999);}
+.story-inner{width:100%;height:100%;border-radius:50%;background:var(--warm);border:2.5px solid white;display:flex;align-items:center;justify-content:center;font-size:26px;}
+.story-name{font-size:11px;font-weight:700;color:var(--brown);max-width:64px;text-align:center;}
+.composer{padding:20px;margin-bottom:20px;}
+.composer-row{display:flex;gap:12px;align-items:flex-start;}
+.composer-av{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--peach),var(--orange));display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+.composer-input{flex:1;background:var(--warm);border:none;border-radius:14px;padding:14px 16px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:600;color:var(--dark);resize:none;height:56px;outline:none;transition:all 0.2s;}
+.composer-input:focus{height:100px;background:rgba(255,107,53,0.05);box-shadow:0 0 0 2px rgba(255,107,53,0.2);}
+.composer-input::placeholder{color:var(--softbrown);}
+.composer-actions{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1.5px dashed rgba(139,94,60,0.12);}
+.action-btn{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:var(--warm);border:none;cursor:pointer;font-family:'Nunito',sans-serif;font-weight:700;font-size:13px;color:var(--brown);transition:all 0.2s;}
+.action-btn:hover{background:rgba(255,107,53,0.12);color:var(--orange);}
+.feed-tabs{display:flex;gap:6px;margin-bottom:20px;background:white;padding:6px;border-radius:16px;box-shadow:0 2px 12px var(--shadow);}
+.ftab{flex:1;padding:10px;border-radius:12px;border:none;background:none;font-family:'Nunito',sans-serif;font-weight:700;font-size:13px;cursor:pointer;color:var(--softbrown);transition:all 0.2s;}
+.ftab.active{background:linear-gradient(135deg,var(--orange),var(--peach));color:white;box-shadow:0 4px 12px rgba(255,107,53,0.3);}
+.post-card{padding:20px;margin-bottom:16px;transition:transform 0.2s,box-shadow 0.2s;animation:fadeUp 0.4s ease backwards;}
+.post-card:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(139,94,60,0.14);}
+.post-header{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+.post-av{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;border:2px solid rgba(255,107,53,0.2);flex-shrink:0;}
+.post-meta{flex:1;}
+.post-author{font-weight:800;font-size:14px;}
+.post-time{font-size:12px;color:var(--softbrown);font-weight:600;}
+.post-more{background:none;border:none;cursor:pointer;font-size:20px;color:var(--softbrown);padding:4px 8px;border-radius:8px;transition:all 0.2s;}
+.post-more:hover{background:var(--warm);}
+.post-tag{display:inline-flex;align-items:center;gap:4px;background:rgba(107,203,119,0.12);color:#3E8A49;font-size:11px;font-weight:800;padding:3px 10px;border-radius:20px;margin-bottom:10px;}
+.post-text{font-size:15px;line-height:1.6;font-weight:600;margin-bottom:14px;color:#3D2B1A;}
+.post-text em{font-style:normal;color:var(--orange);font-weight:700;}
+.post-img{width:100%;border-radius:16px;background:linear-gradient(135deg,var(--warm),var(--cream));aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;font-size:80px;margin-bottom:14px;}
+.post-actions{display:flex;gap:6px;padding-top:12px;border-top:1.5px solid rgba(139,94,60,0.08);}
+.react-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;border-radius:12px;background:none;border:none;cursor:pointer;font-family:'Nunito',sans-serif;font-weight:700;font-size:13px;color:var(--brown);transition:all 0.2s;}
+.react-btn:hover{background:var(--warm);color:var(--orange);transform:scale(1.04);}
+.react-btn.liked{color:#FF4560;}
+/* right rail */
+.feed-rail{display:flex;flex-direction:column;gap:16px;}
+.rail-card{padding:18px;}
+.rail-title{font-family:'Fredoka One',cursive;font-size:16px;color:var(--brown);margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+.suggest-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(139,94,60,0.07);}
+.suggest-row:last-child{border-bottom:none;}
+.sug-av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;border:1.5px solid rgba(255,107,53,0.15);}
+.sug-info{flex:1;min-width:0;}
+.sug-name{font-weight:800;font-size:13px;}
+.sug-bio{font-size:11px;color:var(--softbrown);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.follow-btn{background:linear-gradient(135deg,var(--orange),var(--peach));color:white;border:none;border-radius:10px;padding:6px 14px;font-family:'Nunito',sans-serif;font-weight:800;font-size:12px;cursor:pointer;transition:all 0.2s;white-space:nowrap;}
+.follow-btn:hover{transform:scale(1.05);}
+.follow-btn.following{background:var(--warm);color:var(--orange);border:1.5px solid rgba(255,107,53,0.3);}
+.trend-item{padding:9px 10px;border-radius:12px;cursor:pointer;transition:all 0.2s;}
+.trend-item:hover{background:var(--warm);}
+.trend-tag{font-weight:800;font-size:14px;color:var(--orange);}
+.trend-count{font-size:12px;color:var(--softbrown);font-weight:600;}
+
+/* ════════════════════════════════════════════
+   PAGE: ADOPT (寻找萌宠)
+════════════════════════════════════════════ */
+.adopt-hero{background:linear-gradient(135deg,#FF6B35 0%,#FFB347 45%,#FF85A1 100%);padding:48px 48px 64px;position:relative;overflow:hidden;}
+.adopt-hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 70% 50%,rgba(255,255,255,0.12) 0%,transparent 60%);}
+.hero-paw-deco{position:absolute;right:60px;top:50%;transform:translateY(-50%);font-size:120px;opacity:0.1;animation:slowSpin 20s linear infinite;}
+@keyframes slowSpin{from{transform:translateY(-50%) rotate(0deg)}to{transform:translateY(-50%) rotate(360deg)}}
+.adopt-hero-content{position:relative;max-width:600px;}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.2);backdrop-filter:blur(8px);color:white;font-size:13px;font-weight:800;padding:5px 14px;border-radius:20px;border:1px solid rgba(255,255,255,0.3);margin-bottom:14px;}
+.adopt-hero h1{font-family:'Fredoka One',cursive;font-size:44px;color:white;line-height:1.1;margin-bottom:12px;}
+.adopt-hero p{font-size:16px;color:rgba(255,255,255,0.88);font-weight:700;line-height:1.6;margin-bottom:28px;max-width:480px;}
+.hero-btns{display:flex;gap:12px;flex-wrap:wrap;}
+.hero-btn-w{display:flex;align-items:center;gap:8px;background:white;color:var(--orange);border:none;border-radius:14px;padding:13px 24px;font-family:'Nunito',sans-serif;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,0.15);transition:all 0.2s;}
+.hero-btn-w:hover{transform:translateY(-2px);}
+.hero-btn-ghost{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.15);backdrop-filter:blur(8px);color:white;border:2px solid rgba(255,255,255,0.35);border-radius:14px;padding:13px 24px;font-family:'Nunito',sans-serif;font-weight:800;font-size:15px;cursor:pointer;transition:all 0.2s;}
+.hero-btn-ghost:hover{background:rgba(255,255,255,0.25);}
+.stats-strip{display:flex;background:white;border-bottom:2px solid rgba(139,94,60,0.08);box-shadow:0 4px 20px var(--shadow);}
+.strip-stat{flex:1;padding:18px 24px;display:flex;align-items:center;gap:12px;border-right:1px solid rgba(139,94,60,0.08);}
+.strip-stat:last-child{border-right:none;}
+.strip-icon{font-size:28px;}
+.strip-num{font-family:'Fredoka One',cursive;font-size:22px;color:var(--orange);line-height:1;}
+.strip-lbl{font-size:12px;color:var(--softbrown);font-weight:700;}
+.adopt-content{padding:32px 48px;}
+.urgent-banner{background:linear-gradient(135deg,#FF4560,#FF6B35);border-radius:20px;padding:20px 24px;display:flex;align-items:center;gap:20px;margin-bottom:28px;box-shadow:0 6px 20px rgba(255,69,96,0.25);}
+.urgent-ico{font-size:40px;animation:bob 1s ease-in-out infinite;}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.urgent-text{flex:1;color:white;}
+.urgent-title{font-family:'Fredoka One',cursive;font-size:18px;margin-bottom:4px;}
+.urgent-desc{font-size:13px;font-weight:700;opacity:0.9;}
+.urgent-cta{background:white;color:var(--red);border:none;border-radius:12px;padding:10px 20px;font-family:'Nunito',sans-serif;font-weight:900;font-size:13px;cursor:pointer;white-space:nowrap;transition:all 0.2s;}
+.urgent-cta:hover{transform:scale(1.05);}
+.filter-bar{padding:20px 24px;margin-bottom:28px;}
+.filter-r1{display:flex;gap:12px;align-items:center;margin-bottom:16px;}
+.search-box{flex:1;display:flex;align-items:center;gap:10px;background:var(--cream);border-radius:14px;padding:12px 18px;border:2px solid transparent;transition:all 0.2s;}
+.search-box:focus-within{border-color:var(--orange);background:white;box-shadow:0 0 0 4px rgba(255,107,53,0.08);}
+.search-box input{flex:1;border:none;background:none;outline:none;font-family:'Nunito',sans-serif;font-weight:700;font-size:14px;color:var(--dark);}
+.search-box input::placeholder{color:var(--softbrown);}
+.loc-box{display:flex;align-items:center;gap:8px;background:var(--cream);border-radius:14px;padding:12px 18px;font-weight:700;font-size:14px;color:var(--brown);cursor:pointer;white-space:nowrap;border:2px solid transparent;transition:all 0.2s;}
+.loc-box:hover{border-color:var(--orange);}
+.search-btn{background:linear-gradient(135deg,var(--orange),var(--peach));color:white;border:none;border-radius:14px;padding:13px 28px;font-family:'Nunito',sans-serif;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(255,107,53,0.3);transition:all 0.2s;white-space:nowrap;}
+.search-btn:hover{transform:translateY(-2px);}
+.filter-r2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.filter-label{font-size:13px;font-weight:800;color:var(--softbrown);margin-right:4px;}
+.chip-clear{color:var(--softbrown);font-size:12px;margin-left:auto;cursor:pointer;font-weight:700;}
+.chip-clear:hover{color:var(--orange);}
+.pets-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;margin-bottom:36px;}
+.pet-card{border-radius:22px;overflow:hidden;transition:all 0.25s;cursor:pointer;animation:fadeUp 0.4s ease backwards;}
+.pet-card:hover{transform:translateY(-6px);box-shadow:0 16px 36px rgba(139,94,60,0.16);border-color:rgba(255,107,53,0.2) !important;}
+.card-img-area{position:relative;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;font-size:72px;}
+.card-badge{position:absolute;top:12px;left:12px;font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px;backdrop-filter:blur(8px);}
+.badge-adopt{background:rgba(107,203,119,0.9);color:#1A5C28;}
+.badge-lost{background:rgba(255,69,96,0.9);color:white;}
+.badge-found{background:rgba(78,205,196,0.9);color:#0A4A47;}
+.badge-foster{background:rgba(255,179,71,0.9);color:#6B3800;}
+.card-like-btn{position:absolute;top:12px;right:12px;width:34px;height:34px;background:rgba(255,255,255,0.85);backdrop-filter:blur(8px);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;transition:all 0.2s;border:1px solid rgba(255,255,255,0.5);}
+.card-like-btn:hover{transform:scale(1.15);background:white;}
+.card-dist{position:absolute;bottom:12px;right:12px;background:rgba(45,27,14,0.6);backdrop-filter:blur(8px);color:white;font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px;}
+.card-body{padding:16px 18px 18px;}
+.card-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px;}
+.card-name{font-family:'Fredoka One',cursive;font-size:20px;color:var(--dark);}
+.card-age-tag{font-size:12px;font-weight:700;color:var(--softbrown);background:var(--warm);padding:3px 10px;border-radius:20px;}
+.card-breed{font-size:13px;font-weight:700;color:var(--softbrown);margin-bottom:10px;}
+.card-tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.ctag{font-size:11px;font-weight:800;padding:3px 10px;border-radius:20px;border:1.5px solid;}
+.ctag-green{color:#2E7D32;border-color:rgba(107,203,119,0.4);background:rgba(107,203,119,0.1);}
+.ctag-blue{color:#0A6A67;border-color:rgba(78,205,196,0.4);background:rgba(78,205,196,0.1);}
+.ctag-purple{color:#6A0DAD;border-color:rgba(199,125,255,0.4);background:rgba(199,125,255,0.1);}
+.ctag-orange{color:#8B3A00;border-color:rgba(255,179,71,0.4);background:rgba(255,179,71,0.1);}
+.ctag-pink{color:#8B1A3A;border-color:rgba(255,133,161,0.4);background:rgba(255,133,161,0.1);}
+.card-desc{font-size:13px;font-weight:600;color:#5D3F28;line-height:1.5;margin-bottom:14px;}
+.card-desc em{font-style:normal;color:var(--orange);font-weight:700;}
+.card-footer{display:flex;gap:8px;align-items:center;}
+.card-poster{display:flex;align-items:center;gap:6px;flex:1;}
+.poster-av{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;border:1.5px solid rgba(255,107,53,0.2);}
+.poster-name{font-size:12px;font-weight:700;color:var(--brown);}
+.card-btn{padding:8px 16px;border-radius:10px;font-family:'Nunito',sans-serif;font-weight:800;font-size:13px;cursor:pointer;transition:all 0.2s;border:none;white-space:nowrap;}
+.card-btn-primary{background:linear-gradient(135deg,var(--orange),var(--peach));color:white;box-shadow:0 4px 10px rgba(255,107,53,0.25);}
+.card-btn-primary:hover{transform:translateY(-1px);}
+.card-btn-outline{background:var(--warm);color:var(--orange);border:1.5px solid rgba(255,107,53,0.25);}
+.card-btn-red{background:rgba(255,69,96,0.1);color:var(--red);border:1.5px solid rgba(255,69,96,0.25);}
+.lf-tabs{display:flex;gap:6px;margin-bottom:18px;background:white;padding:6px;border-radius:16px;box-shadow:0 2px 12px var(--shadow);width:fit-content;}
+.lf-tab{padding:9px 20px;border-radius:11px;border:none;font-family:'Nunito',sans-serif;font-weight:800;font-size:13px;cursor:pointer;color:var(--softbrown);background:none;transition:all 0.2s;}
+.lf-tab.active{background:linear-gradient(135deg,var(--red),var(--orange));color:white;box-shadow:0 4px 12px rgba(255,69,96,0.3);}
+.publish-cta-bar{background:linear-gradient(135deg,var(--dark) 0%,#4A2C0E 100%);border-radius:24px;padding:36px 40px;display:flex;align-items:center;gap:32px;margin-top:36px;position:relative;overflow:hidden;}
+.publish-cta-bar::before{content:'🐾🐾🐾';position:absolute;right:-10px;top:50%;transform:translateY(-50%);font-size:100px;opacity:0.05;letter-spacing:10px;}
+.cta-text{flex:1;}
+.cta-title{font-family:'Fredoka One',cursive;font-size:26px;color:white;margin-bottom:8px;}
+.cta-desc{font-size:14px;color:rgba(255,255,255,0.65);font-weight:700;line-height:1.6;}
+.cta-btns{display:flex;gap:10px;flex-wrap:wrap;}
+.cta-btn-a{padding:12px 22px;border-radius:14px;font-family:'Nunito',sans-serif;font-weight:900;font-size:14px;cursor:pointer;border:none;background:linear-gradient(135deg,var(--orange),var(--peach));color:white;box-shadow:0 6px 16px rgba(255,107,53,0.3);transition:all 0.2s;white-space:nowrap;}
+.cta-btn-a:hover{transform:translateY(-2px);}
+.cta-btn-b{padding:12px 22px;border-radius:14px;font-family:'Nunito',sans-serif;font-weight:900;font-size:14px;cursor:pointer;background:rgba(255,255,255,0.1);color:white;border:1.5px solid rgba(255,255,255,0.2);transition:all 0.2s;white-space:nowrap;}
+.cta-btn-b:hover{background:rgba(255,255,255,0.18);}
+
+/* ════════════════════════════════════════════
+   PAGE: MAP
+════════════════════════════════════════════ */
+#map{width:100%;height:100%;}
+.map-top-bar{position:absolute;top:20px;left:50%;transform:translateX(-50%);z-index:400;display:flex;gap:10px;align-items:center;width:calc(100% - 48px);max-width:680px;}
+.map-search-pill{flex:1;display:flex;align-items:center;gap:10px;background:white;border-radius:16px;padding:12px 18px;box-shadow:0 6px 24px rgba(45,27,14,0.18);border:2px solid transparent;transition:all 0.2s;}
+.map-search-pill:focus-within{border-color:var(--orange);}
+.map-search-pill input{flex:1;border:none;outline:none;font-family:'Nunito',sans-serif;font-weight:700;font-size:14px;color:var(--dark);background:none;}
+.map-search-pill input::placeholder{color:var(--softbrown);}
+.map-locate-btn{width:50px;height:50px;border-radius:16px;background:linear-gradient(135deg,var(--orange),var(--peach));border:none;cursor:pointer;font-size:22px;box-shadow:0 6px 20px rgba(255,107,53,0.4);transition:all 0.2s;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.map-locate-btn:hover{transform:scale(1.08);}
+.map-locate-btn.locating{animation:locP 1s ease-in-out infinite;}
+@keyframes locP{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.map-filter-row{position:absolute;top:84px;left:50%;transform:translateX(-50%);z-index:400;display:flex;gap:8px;flex-wrap:nowrap;max-width:680px;width:calc(100% - 48px);overflow-x:auto;scrollbar-width:none;padding-bottom:2px;}
+.map-filter-row::-webkit-scrollbar{display:none;}
+.mfchip{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font-family:'Nunito',sans-serif;font-weight:800;font-size:13px;border:2px solid rgba(255,255,255,0.8);background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);color:var(--brown);transition:all 0.2s;box-shadow:0 3px 12px rgba(45,27,14,0.12);}
+.mfchip:hover{border-color:var(--orange);color:var(--orange);}
+.mfchip.active{background:var(--orange);color:white;border-color:var(--orange);}
+.map-side-panel{position:absolute;left:20px;top:140px;bottom:20px;width:290px;z-index:400;display:flex;flex-direction:column;pointer-events:none;}
+.map-panel-card{background:white;border-radius:20px;box-shadow:0 6px 24px rgba(45,27,14,0.16);overflow:hidden;pointer-events:all;display:flex;flex-direction:column;max-height:100%;}
+.map-panel-hdr{padding:14px 18px 12px;border-bottom:1.5px solid rgba(139,94,60,0.08);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.map-panel-title{font-family:'Fredoka One',cursive;font-size:16px;color:var(--dark);display:flex;align-items:center;gap:7px;}
+.map-count{font-size:12px;font-weight:800;color:white;background:var(--orange);padding:2px 9px;border-radius:20px;}
+.map-panel-toggle{background:none;border:none;cursor:pointer;font-size:16px;padding:4px 8px;border-radius:8px;transition:all 0.2s;color:var(--softbrown);}
+.map-panel-toggle:hover{background:var(--warm);}
+.map-pet-list{overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:rgba(255,107,53,0.2) transparent;}
+.map-pet-row{display:flex;align-items:center;gap:11px;padding:11px 16px;cursor:pointer;transition:all 0.18s;border-bottom:1px solid rgba(139,94,60,0.06);position:relative;}
+.map-pet-row:hover{background:var(--warm);}
+.map-pet-row.highlighted{background:rgba(255,107,53,0.07);border-left:3px solid var(--orange);}
+.mpr-emoji{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+.mpr-info{flex:1;min-width:0;}
+.mpr-name{font-weight:900;font-size:13px;color:var(--dark);}
+.mpr-sub{font-size:11px;color:var(--softbrown);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mpr-dist{font-size:11px;font-weight:800;color:var(--orange);white-space:nowrap;}
+.mpr-badge{font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;position:absolute;top:10px;right:12px;}
+.mprb-on{background:rgba(107,203,119,0.15);color:#2A7A38;}
+.mprb-lost{background:rgba(255,69,96,0.12);color:var(--red);}
+.mprb-adopt{background:rgba(78,205,196,0.12);color:#0A6A67;}
+.map-stats-strip{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:400;display:flex;gap:8px;}
+.map-stat-pill{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.92);backdrop-filter:blur(10px);border-radius:14px;padding:10px 16px;box-shadow:0 4px 16px rgba(45,27,14,0.15);border:1.5px solid rgba(255,255,255,0.8);}
+.map-stat-icon{font-size:20px;}
+.map-stat-num{font-family:'Fredoka One',cursive;font-size:18px;color:var(--orange);line-height:1;}
+.map-stat-lbl{font-size:11px;color:var(--softbrown);font-weight:700;}
+.map-controls{position:absolute;right:20px;top:20px;z-index:400;}
+.map-ctrl-btn{width:50px;height:50px;border-radius:16px;background:rgba(255,255,255,0.92);backdrop-filter:blur(10px);border:1.5px solid rgba(139,94,60,0.15);cursor:pointer;font-size:22px;box-shadow:0 4px 14px rgba(45,27,14,0.13);transition:all 0.2s;display:flex;align-items:center;justify-content:center;margin-bottom:8px;}
+.map-ctrl-btn:hover{background:var(--warm);border-color:var(--orange);transform:scale(1.05);}
+.map-ctrl-btn.active{background:var(--orange);border-color:var(--orange);}
+.map-ctrl-btn.active span{filter:brightness(10);}
+.map-legend{position:absolute;right:20px;bottom:80px;z-index:400;background:rgba(255,255,255,0.94);backdrop-filter:blur(10px);border-radius:16px;padding:14px 16px;box-shadow:0 4px 18px rgba(45,27,14,0.15);border:1.5px solid rgba(255,255,255,0.8);min-width:140px;}
+.map-legend-title{font-family:'Fredoka One',cursive;font-size:13px;color:var(--brown);margin-bottom:9px;}
+.map-legend-item{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--dark);margin-bottom:6px;}
+.map-legend-dot{width:12px;height:12px;border-radius:50%;border:2px solid white;box-shadow:0 2px 5px rgba(0,0,0,0.15);flex-shrink:0;}
+.loc-pulse{width:20px;height:20px;border-radius:50%;background:var(--orange);border:3px solid white;box-shadow:0 2px 8px rgba(255,107,53,0.4);position:relative;}
+.loc-pulse::before{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:rgba(255,107,53,0.2);animation:ripple 2s ease-out infinite;}
+.loc-pulse::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:60px;height:60px;border-radius:50%;background:rgba(255,107,53,0.1);animation:ripple 2s ease-out 0.5s infinite;}
+@keyframes ripple{0%{transform:translate(-50%,-50%) scale(0);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+.map-marker-wrap{display:flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 4px 8px rgba(45,27,14,0.25));transition:all 0.2s;}
+.map-marker-wrap:hover{transform:scale(1.15) translateY(-3px);}
+.map-marker-bubble{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;border:3px solid white;box-shadow:0 4px 12px rgba(45,27,14,0.2);position:relative;}
+.map-marker-tail{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid white;margin-top:-2px;}
+.map-marker-status{position:absolute;bottom:-2px;right:-2px;width:14px;height:14px;border-radius:50%;border:2px solid white;font-size:7px;display:flex;align-items:center;justify-content:center;}
+.map-toast{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);z-index:600;background:var(--dark);color:white;padding:12px 22px;border-radius:14px;font-weight:800;font-size:14px;box-shadow:0 8px 24px rgba(45,27,14,0.3);opacity:0;pointer-events:none;transition:opacity 0.3s,transform 0.3s;white-space:nowrap;}
+.map-toast.show{opacity:1;transform:translateX(-50%) translateY(-8px);}
+.leaflet-popup-content-wrapper{border-radius:18px !important;box-shadow:0 10px 32px rgba(45,27,14,0.22) !important;border:1.5px solid rgba(139,94,60,0.1) !important;padding:0 !important;overflow:hidden !important;}
+.leaflet-popup-content{margin:0 !important;width:220px !important;}
+.leaflet-popup-tip{background:white !important;}
+.leaflet-popup-close-button{color:var(--softbrown) !important;font-size:18px !important;top:10px !important;right:12px !important;z-index:10;}
+.popup-inner .popup-img{width:100%;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;font-size:52px;}
+.popup-inner .popup-body{padding:12px 14px 14px;}
+.popup-inner .popup-name{font-family:'Fredoka One',cursive;font-size:18px;color:var(--dark);margin-bottom:2px;}
+.popup-inner .popup-sub{font-size:12px;color:var(--softbrown);font-weight:700;margin-bottom:8px;}
+.popup-inner .popup-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;}
+.popup-inner .popup-tag{font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;}
+.popup-inner .popup-btn{width:100%;padding:9px;background:linear-gradient(135deg,var(--orange),var(--peach));color:white;border:none;border-radius:10px;font-family:'Nunito',sans-serif;font-weight:900;font-size:13px;cursor:pointer;transition:all 0.2s;}
+.popup-inner .popup-btn:hover{opacity:0.9;}
+
+/* ════════════════════════════════════════════
+   PAGE: PUBLISH FORM
+════════════════════════════════════════════ */
+.publish-wrap{padding:40px 0;display:flex;justify-content:center;}
+.publish-container{width:100%;max-width:760px;padding:0 32px;}
+.publish-hero-bar{background:linear-gradient(135deg,var(--orange),var(--peach));border-radius:24px;padding:32px 36px;margin-bottom:32px;display:flex;align-items:center;gap:24px;position:relative;overflow:hidden;}
+.publish-hero-bar::after{content:'📝';position:absolute;right:32px;font-size:80px;opacity:0.15;}
+.pub-hero-icon{width:64px;height:64px;background:rgba(255,255,255,0.2);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:34px;flex-shrink:0;border:2px solid rgba(255,255,255,0.3);}
+.pub-hero-text h2{font-family:'Fredoka One',cursive;font-size:26px;color:white;margin-bottom:4px;}
+.pub-hero-text p{font-size:14px;color:rgba(255,255,255,0.85);font-weight:700;}
+/* Post type selector */
+.type-selector{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px;}
+.type-card{padding:18px 12px;border-radius:18px;border:2px solid rgba(139,94,60,0.12);background:white;cursor:pointer;text-align:center;transition:all 0.2s;box-shadow:0 3px 12px var(--shadow);}
+.type-card:hover{border-color:var(--orange);transform:translateY(-3px);box-shadow:0 8px 20px rgba(255,107,53,0.15);}
+.type-card.selected{border-color:var(--orange);background:rgba(255,107,53,0.06);box-shadow:0 6px 18px rgba(255,107,53,0.2);}
+.type-card .tc-icon{font-size:32px;margin-bottom:8px;}
+.type-card .tc-label{font-family:'Fredoka One',cursive;font-size:15px;color:var(--dark);}
+.type-card .tc-desc{font-size:11px;color:var(--softbrown);font-weight:700;margin-top:3px;}
+.type-card.selected .tc-label{color:var(--orange);}
+/* Form sections */
+.form-section{background:white;border-radius:20px;padding:24px 28px;margin-bottom:20px;box-shadow:0 4px 18px var(--shadow);border:1.5px solid rgba(139,94,60,0.06);}
+.form-section-title{font-family:'Fredoka One',cursive;font-size:17px;color:var(--dark);margin-bottom:18px;display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:2px dashed rgba(139,94,60,0.12);}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.form-grid.full{grid-template-columns:1fr;}
+.pub-label{display:block;font-weight:800;font-size:13px;color:var(--brown);margin-bottom:6px;}
+.pub-input{width:100%;padding:13px 16px;border:2px solid rgba(139,94,60,0.15);border-radius:14px;font-family:'Nunito',sans-serif;font-weight:700;font-size:14px;color:var(--dark);background:var(--cream);outline:none;transition:all 0.2s;}
+.pub-input:focus{border-color:var(--orange);background:white;box-shadow:0 0 0 4px rgba(255,107,53,0.08);}
+.pub-input::placeholder{color:var(--softbrown);}
+.pub-textarea{width:100%;padding:13px 16px;border:2px solid rgba(139,94,60,0.15);border-radius:14px;font-family:'Nunito',sans-serif;font-weight:600;font-size:14px;color:var(--dark);background:var(--cream);outline:none;resize:vertical;min-height:120px;transition:all 0.2s;line-height:1.6;}
+.pub-textarea:focus{border-color:var(--orange);background:white;box-shadow:0 0 0 4px rgba(255,107,53,0.08);}
+.pub-select{width:100%;padding:13px 16px;border:2px solid rgba(139,94,60,0.15);border-radius:14px;font-family:'Nunito',sans-serif;font-weight:700;font-size:14px;color:var(--dark);background:var(--cream);outline:none;cursor:pointer;transition:all 0.2s;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23C68B5A' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;}
+.pub-select:focus{border-color:var(--orange);background-color:white;}
+/* Upload zone */
+.upload-zone{border:2px dashed rgba(255,107,53,0.3);border-radius:16px;padding:32px;text-align:center;cursor:pointer;transition:all 0.2s;background:rgba(255,107,53,0.02);}
+.upload-zone:hover{border-color:var(--orange);background:rgba(255,107,53,0.05);}
+.upload-zone.dragover{border-color:var(--orange);background:rgba(255,107,53,0.08);transform:scale(1.01);}
+.upload-icon{font-size:40px;margin-bottom:12px;}
+.upload-text{font-weight:800;font-size:15px;color:var(--brown);margin-bottom:4px;}
+.upload-hint{font-size:12px;color:var(--softbrown);font-weight:600;}
+.upload-preview{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;}
+.preview-thumb{width:80px;height:80px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:32px;position:relative;border:2px solid rgba(255,107,53,0.2);}
+.preview-remove{position:absolute;top:-6px;right:-6px;width:20px;height:20px;background:var(--red);color:white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer;font-weight:900;}
+/* toggle options */
+.toggle-options{display:flex;gap:10px;flex-wrap:wrap;}
+.toggle-opt{padding:9px 18px;border-radius:12px;border:2px solid rgba(139,94,60,0.15);background:white;font-family:'Nunito',sans-serif;font-weight:700;font-size:13px;color:var(--brown);cursor:pointer;transition:all 0.2s;}
+.toggle-opt:hover{border-color:var(--orange);color:var(--orange);}
+.toggle-opt.selected{background:rgba(255,107,53,0.1);border-color:var(--orange);color:var(--orange);}
+/* char counter */
+.char-counter{text-align:right;font-size:11px;font-weight:700;color:var(--softbrown);margin-top:5px;}
+.char-counter.warn{color:var(--orange);}
+.char-counter.over{color:var(--red);}
+/* Contact section */
+.contact-methods{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+.contact-method{display:flex;align-items:center;gap:6px;padding:9px 16px;border-radius:12px;border:2px solid rgba(139,94,60,0.15);background:white;font-family:'Nunito',sans-serif;font-weight:700;font-size:13px;color:var(--brown);cursor:pointer;transition:all 0.2s;}
+.contact-method:hover{border-color:var(--orange);}
+.contact-method.active{background:rgba(255,107,53,0.1);border-color:var(--orange);color:var(--orange);}
+/* Preview card */
+.preview-card{background:linear-gradient(135deg,rgba(255,107,53,0.04),rgba(255,179,71,0.04));border:2px dashed rgba(255,107,53,0.2);border-radius:18px;padding:20px;margin-top:8px;}
+.preview-card-title{font-family:'Fredoka One',cursive;font-size:15px;color:var(--orange);margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+/* Submit area */
+.form-submit-area{display:flex;gap:14px;align-items:center;margin-top:8px;}
+.form-submit-btn{flex:1;padding:16px;background:linear-gradient(135deg,var(--orange),var(--peach));color:white;border:none;border-radius:16px;font-family:'Nunito',sans-serif;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 6px 22px rgba(255,107,53,0.35);transition:all 0.2s;position:relative;overflow:hidden;}
+.form-submit-btn::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.12),transparent);}
+.form-submit-btn:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(255,107,53,0.45);}
+.form-save-btn{padding:16px 24px;background:white;color:var(--brown);border:2px solid rgba(139,94,60,0.2);border-radius:16px;font-family:'Nunito',sans-serif;font-weight:800;font-size:15px;cursor:pointer;transition:all 0.2s;}
+.form-save-btn:hover{border-color:var(--orange);color:var(--orange);}
+.form-tips{background:var(--warm);border-radius:14px;padding:14px 18px;font-size:13px;font-weight:700;color:var(--brown);line-height:1.7;margin-top:16px;border-left:3px solid var(--peach);}
+/* success overlay */
+.pub-success{display:none;text-align:center;padding:48px 24px;}
+.pub-success-icon{font-size:72px;animation:popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);}
+@keyframes popIn{from{transform:scale(0)}to{transform:scale(1)}}
+.pub-success-title{font-family:'Fredoka One',cursive;font-size:30px;margin:16px 0 8px;color:var(--dark);}
+.pub-success-sub{font-size:15px;color:var(--softbrown);font-weight:700;margin-bottom:28px;}
+
+/* ════════════════════════════════════════════
+   MODAL (shared)
+════════════════════════════════════════════ */
+.modal-overlay{position:fixed;inset:0;background:rgba(45,27,14,0.5);backdrop-filter:blur(6px);z-index:2000;display:none;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal-box{background:white;border-radius:28px;padding:36px;max-width:480px;width:90%;box-shadow:0 30px 80px rgba(45,27,14,0.3);animation:modalIn 0.3s cubic-bezier(0.34,1.56,0.64,1);position:relative;}
+@keyframes modalIn{from{opacity:0;transform:scale(0.85)}to{opacity:1;transform:scale(1)}}
+.modal-close-btn{position:absolute;top:16px;right:20px;background:var(--warm);border:none;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;}
+.modal-close-btn:hover{background:rgba(255,107,53,0.15);transform:scale(1.1);}
+.modal-pet-img{width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,var(--warm),rgba(255,179,71,0.3));display:flex;align-items:center;justify-content:center;font-size:52px;margin:0 auto 20px;border:4px solid white;box-shadow:0 8px 24px rgba(255,107,53,0.2);}
+.modal-title{font-family:'Fredoka One',cursive;font-size:26px;text-align:center;margin-bottom:6px;}
+.modal-subtitle{text-align:center;color:var(--softbrown);font-weight:700;font-size:14px;margin-bottom:24px;}
+.modal-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;}
+.mii{background:var(--cream);border-radius:12px;padding:12px 14px;}
+.mii-label{font-size:11px;font-weight:800;color:var(--softbrown);margin-bottom:3px;}
+.mii-val{font-weight:800;font-size:14px;color:var(--dark);}
+.modal-story{background:var(--warm);border-radius:14px;padding:14px 16px;font-size:13px;font-weight:700;color:#5D3F28;line-height:1.6;margin-bottom:20px;border-left:3px solid var(--orange);}
+.modal-actions{display:flex;gap:10px;}
+.modal-btn{flex:1;padding:13px;border-radius:14px;font-family:'Nunito',sans-serif;font-weight:900;font-size:14px;cursor:pointer;border:none;transition:all 0.2s;}
+.modal-btn-primary{background:linear-gradient(135deg,var(--orange),var(--peach));color:white;box-shadow:0 6px 18px rgba(255,107,53,0.3);}
+.modal-btn-primary:hover{transform:translateY(-2px);}
+.modal-btn-outline{background:var(--warm);color:var(--brown);border:2px solid rgba(139,94,60,0.2);}
+.modal-btn-outline:hover{border-color:var(--orange);color:var(--orange);}
+
+/* ════════════════════════════════════════════
+   RESPONSIVE
+════════════════════════════════════════════ */
+@media(max-width:1100px){.feed-wrap{grid-template-columns:1fr;}.feed-rail{display:none;}}
+@media(max-width:720px){
+  .sidebar{display:none;}
+  .main-content{margin-left:0;}
+  .mob-nav{display:flex;}
+  .page{padding-bottom:72px;}
+  .auth-left{display:none;}
+  .auth-right{width:100%;padding:32px 24px;}
+  .adopt-hero{padding:32px 20px 48px;}
+  .adopt-hero h1{font-size:30px;}
+  .adopt-content{padding:20px 16px;}
+  .stats-strip{overflow-x:auto;}
+  .strip-stat{min-width:130px;}
+  .feed-wrap{padding:16px;}
+  .publish-wrap{padding:20px 0;}
+  .publish-container{padding:0 16px;}
+  .type-selector{grid-template-columns:1fr 1fr;}
+  .form-grid{grid-template-columns:1fr;}
+  .publish-hero-bar{flex-direction:column;text-align:center;}
+}
+</style>
+</head>
+<body>
+
+<!-- ════════ SIDEBAR ════════ -->
+<nav class="sidebar" id="sidebar">
+  <div class="logo">
+    <div class="logo-icon">🐾</div>
+    <div><div class="logo-text">PawSocial</div><div class="logo-sub">宠物星球</div></div>
+  </div>
+  <div class="nav-item" data-page="feed"><span class="nav-icon">🏠</span> 首页</div>
+  <div class="nav-item" data-page="feed"><span class="nav-icon">🔍</span> 探索</div>
+  <div class="nav-item" data-page="feed"><span class="nav-icon">💬</span> 私信 <span class="nav-badge">3</span></div>
+  <div class="nav-item" data-page="feed"><span class="nav-icon">🔔</span> 通知 <span class="nav-badge">12</span></div>
+  <div class="nav-item" data-page="feed"><span class="nav-icon">❤️</span> 收藏</div>
+  <div class="nav-item" data-page="feed"><span class="nav-icon">👤</span> 我的主页</div>
+  <div class="nav-item" data-page="adopt"><span class="nav-icon">🐾</span> 寻找萌宠</div>
+  <div class="nav-item" data-page="map"><span class="nav-icon">🗺️</span> 宠物地图</div>
+  <div class="nav-item" data-page="publish"><span class="nav-icon">📢</span> 发布信息</div>
+  <div class="nav-item" data-page="feed"><span class="nav-icon">⚙️</span> 设置</div>
+  <div class="sidebar-footer">
+    <div class="user-card" onclick="goPage('auth')">
+      <div class="uavatar">🐱</div>
+      <div><div style="font-weight:800;font-size:13px;">我的猫主子</div><div style="font-size:11px;color:var(--softbrown);">@meow_lover</div></div>
+      <span style="font-size:14px;color:var(--softbrown);margin-left:auto;">···</span>
+    </div>
+  </div>
+</nav>
+
+<!-- ════════ PAGES ════════ -->
+<div class="main-content">
+
+<!-- ── AUTH ── -->
+<div class="page" id="page-auth">
+  <div style="display:flex;min-height:100vh;">
+    <div class="auth-left">
+      <div class="auth-blob auth-blob1"></div>
+      <div class="auth-blob auth-blob2"></div>
+      <div class="auth-brand">
+        <div class="auth-brand-icon">🐾</div>
+        <div class="auth-brand-name">PawSocial</div>
+        <div class="auth-brand-sub">全球最暖的宠物社区</div>
+      </div>
+      <div class="auth-features">
+        <div class="auth-feature"><span class="auth-feature-emoji">📸</span><div><div class="auth-feature-text">分享萌宠瞬间</div><div class="auth-feature-desc">发帖、动态一键发布</div></div></div>
+        <div class="auth-feature"><span class="auth-feature-emoji">💬</span><div><div class="auth-feature-text">私信聊天</div><div class="auth-feature-desc">与宠友实时互动</div></div></div>
+        <div class="auth-feature"><span class="auth-feature-emoji">🗺️</span><div><div class="auth-feature-text">宠物地图</div><div class="auth-feature-desc">实时定位 · 发现宠友</div></div></div>
+        <div class="auth-feature"><span class="auth-feature-emoji">🏠</span><div><div class="auth-feature-text">寻找萌宠</div><div class="auth-feature-desc">领养 · 寻宠 · 救助</div></div></div>
+      </div>
+    </div>
+    <div class="auth-right">
+      <div class="auth-form-wrap">
+        <div class="auth-toggle-row">
+          <button class="auth-toggle-btn active" onclick="switchAuthMode('login')">🔑 登录</button>
+          <button class="auth-toggle-btn" onclick="switchAuthMode('register')">🐾 注册</button>
+        </div>
+        <div id="authLoginForm">
+          <div class="auth-title">欢迎回来 👋</div>
+          <div class="auth-subtitle">想你的宠友们都在等你哦～</div>
+          <div class="input-group"><label class="input-label">手机号 / 邮箱</label><div class="input-wrap"><span class="input-icon">📱</span><input type="text" class="form-input" placeholder="输入手机号或邮箱" id="loginAcc"></div></div>
+          <div class="input-group"><label class="input-label">密码</label><div class="input-wrap"><span class="input-icon">🔒</span><input type="password" class="form-input" placeholder="输入密码" id="loginPw"><button class="toggle-pw" onclick="togglePw('loginPw',this)">👁️</button></div></div>
+          <div class="or-div"><div class="or-line"></div>快捷登录<div class="or-line"></div></div>
+          <div class="social-row"><button class="social-btn">🟢 微信</button><button class="social-btn">🔵 QQ</button><button class="social-btn">🍎 Apple</button></div>
+          <button class="submit-btn" onclick="handleLogin()">登录 →</button>
+          <div class="terms-text">登录即同意 <a href="#">服务条款</a> 和 <a href="#">隐私政策</a></div>
+        </div>
+        <div id="authRegForm" style="display:none;">
+          <div class="auth-title">加入宠物星球 🌟</div>
+          <div class="auth-subtitle">创建账号，认识更多宠友！</div>
+          <div class="input-group"><label class="input-label">昵称</label><div class="input-wrap"><span class="input-icon">😸</span><input type="text" class="form-input" placeholder="给自己起个可爱的名字" id="regName"></div></div>
+          <div class="input-group"><label class="input-label">手机号</label><div class="input-wrap"><span class="input-icon">📱</span><input type="text" class="form-input" placeholder="输入手机号" id="regPhone"></div></div>
+          <div class="input-group"><label class="input-label">密码</label><div class="input-wrap"><span class="input-icon">🔒</span><input type="password" class="form-input" placeholder="至少8位" id="regPw" oninput="checkStrength(this)"><button class="toggle-pw" onclick="togglePw('regPw',this)">👁️</button></div><div class="strength-bar"><div class="strength-fill" id="sBar"></div></div><div class="input-hint" id="sText">输入密码查看强度</div></div>
+          <div class="input-group"><label class="input-label">你养了什么宠物？</label><div class="pet-row-chips"><button class="pet-chip selected" onclick="this.classList.toggle('selected')">🐶 狗</button><button class="pet-chip" onclick="this.classList.toggle('selected')">🐱 猫</button><button class="pet-chip" onclick="this.classList.toggle('selected')">🐰 兔子</button><button class="pet-chip" onclick="this.classList.toggle('selected')">🐹 仓鼠</button><button class="pet-chip" onclick="this.classList.toggle('selected')">🦜 鸟</button><button class="pet-chip" onclick="this.classList.toggle('selected')">🐠 鱼</button></div></div>
+          <button class="submit-btn" style="margin-top:18px;" onclick="handleRegister()">注册 · 加入宠物星球 🐾</button>
+          <div class="terms-text">注册即同意 <a href="#">服务条款</a> 和 <a href="#">隐私政策</a></div>
+        </div>
+        <div class="success-screen" id="authSuccess">
+          <div class="success-icon">🎉</div>
+          <div class="auth-title" style="margin-bottom:8px;">欢迎加入！</div>
+          <div class="auth-subtitle" style="margin-bottom:24px;">账号创建成功，快去认识宠友吧！</div>
+          <button class="submit-btn" onclick="goPage('feed')">进入宠物星球 🐾</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── FEED ── -->
+<div class="page" id="page-feed">
+  <div class="feed-wrap">
+    <div>
+      <!-- Stories -->
+      <div class="stories-row">
+        <div class="story-item"><div class="story-ring" style="background:var(--orange);padding:2px;"><div class="story-inner" style="background:white;font-size:20px;color:var(--orange);">＋</div></div><span class="story-name">发动态</span></div>
+        <div class="story-item"><div class="story-ring"><div class="story-inner">🐶</div></div><span class="story-name">大黄</span></div>
+        <div class="story-item"><div class="story-ring" style="background:linear-gradient(135deg,var(--purple),var(--pink))"><div class="story-inner">🐱</div></div><span class="story-name">小橘</span></div>
+        <div class="story-item"><div class="story-ring" style="background:linear-gradient(135deg,var(--blue),var(--green))"><div class="story-inner">🐰</div></div><span class="story-name">棉花糖</span></div>
+        <div class="story-item"><div class="story-ring seen"><div class="story-inner">🐹</div></div><span class="story-name">花生</span></div>
+        <div class="story-item"><div class="story-ring seen"><div class="story-inner">🦜</div></div><span class="story-name">七彩</span></div>
+        <div class="story-item"><div class="story-ring" style="background:linear-gradient(135deg,var(--peach),var(--orange))"><div class="story-inner">🐠</div></div><span class="story-name">泡泡</span></div>
+      </div>
+      <!-- Composer -->
+      <div class="card composer" style="margin-bottom:20px;">
+        <div class="composer-row">
+          <div class="composer-av">🐱</div>
+          <textarea class="composer-input" placeholder="分享你和宠物的今天... 🐾"></textarea>
+        </div>
+        <div class="composer-actions">
+          <button class="action-btn">📸 图片</button>
+          <button class="action-btn">🎬 视频</button>
+          <button class="action-btn">📍 位置</button>
+          <button class="action-btn">😸 表情</button>
+          <button class="btn-primary" style="margin-left:auto;padding:10px 22px;font-size:13px;">发布 🐾</button>
+        </div>
+      </div>
+      <!-- Tabs -->
+      <div class="feed-tabs">
+        <button class="ftab active" onclick="switchFeedTab(this)">🏡 关注</button>
+        <button class="ftab" onclick="switchFeedTab(this)">🔥 热门</button>
+        <button class="ftab" onclick="switchFeedTab(this)">🌍 发现</button>
+        <button class="ftab" onclick="switchFeedTab(this)">🆕 最新</button>
+      </div>
+      <!-- Posts -->
+      <div class="card post-card" style="animation-delay:0.05s">
+        <div class="post-header"><div class="post-av" style="background:linear-gradient(135deg,#FFB347,#FF6B35)">🐶</div><div class="post-meta"><div class="post-author">大黄的铲屎官 <span style="font-size:12px;color:var(--softbrown);font-weight:600;">· 关注</span></div><div class="post-time">🕐 2分钟前 · 北京</div></div><button class="post-more">···</button></div>
+        <span class="post-tag">🐾 金毛</span>
+        <p class="post-text">今天带大黄去公园玩，它第一次见到喷泉，<em>直接冲进去了！！</em> 😂 全身湿透然后还对我摇尾巴，好像在说"爸你怎么不一起来" 💖</p>
+        <div class="post-img">🐕💦</div>
+        <div class="post-actions"><button class="react-btn liked" onclick="toggleLikePost(this)">❤️ 1.2k</button><button class="react-btn">💬 89</button><button class="react-btn">🔁 23</button><button class="react-btn">⭐</button></div>
+      </div>
+      <div class="card post-card" style="animation-delay:0.1s">
+        <div class="post-header"><div class="post-av" style="background:linear-gradient(135deg,#C77DFF,#FF85A1)">🐱</div><div class="post-meta"><div class="post-author">小橘的妈妈</div><div class="post-time">🕑 15分钟前 · 上海</div></div><button class="post-more">···</button></div>
+        <span class="post-tag" style="background:rgba(199,125,255,0.1);color:#8B3FCF;">✨ 英短蓝猫</span>
+        <p class="post-text">小橘今天发现了我的键盘，然后开始<em>认真地帮我工作</em>… 这是它的工作成果：jjjjjkkkkk8888 谢谢你的贡献 😹</p>
+        <div class="post-actions"><button class="react-btn" onclick="toggleLikePost(this)">❤️ 856</button><button class="react-btn">💬 134</button><button class="react-btn">🔁 67</button><button class="react-btn">⭐</button></div>
+      </div>
+      <div class="card post-card" style="animation-delay:0.15s">
+        <div class="post-header"><div class="post-av" style="background:linear-gradient(135deg,#6BCB77,#4ECDC4)">🐰</div><div class="post-meta"><div class="post-author">棉花糖爸爸</div><div class="post-time">🕒 1小时前 · 成都</div></div><button class="post-more">···</button></div>
+        <span class="post-tag" style="background:rgba(78,205,196,0.1);color:#1A8C87;">🌿 荷兰猪</span>
+        <p class="post-text">棉花糖今天<em>自己打开了零食柜！！</em> 我完全没教它，宠物智商真的越来越高了 🤣</p>
+        <div class="post-img">🐹🔓</div>
+        <div class="post-actions"><button class="react-btn" onclick="toggleLikePost(this)">❤️ 432</button><button class="react-btn">💬 56</button><button class="react-btn">🔁 18</button><button class="react-btn">⭐</button></div>
+      </div>
+    </div>
+    <!-- Right Rail -->
+    <div class="feed-rail">
+      <div class="card rail-card">
+        <div class="rail-title">💬 最新私信</div>
+        <div class="suggest-row"><div class="sug-av" style="background:rgba(255,179,71,0.15)">🐶</div><div class="sug-info"><div class="sug-name">大黄铲屎官</div><div class="sug-bio">哈哈它太可爱了！</div></div><span style="width:8px;height:8px;background:var(--orange);border-radius:50%;flex-shrink:0;"></span></div>
+        <div class="suggest-row"><div class="sug-av" style="background:rgba(199,125,255,0.15)">🐱</div><div class="sug-info"><div class="sug-name">猫咪研究所</div><div class="sug-bio">请问用的哪种猫粮？</div></div><span style="width:8px;height:8px;background:var(--orange);border-radius:50%;flex-shrink:0;"></span></div>
+        <div class="suggest-row"><div class="sug-av" style="background:rgba(78,205,196,0.15)">🐕</div><div class="sug-info"><div class="sug-name">狗狗训练营</div><div class="sug-bio">周末一起遛狗吗～</div></div></div>
+      </div>
+      <div class="card rail-card">
+        <div class="rail-title">🔥 热门话题</div>
+        <div class="trend-item"><div class="trend-tag"># 猫咪搞笑合集</div><div class="trend-count">23.4k 条动态</div></div>
+        <div class="trend-item"><div class="trend-tag"># 狗子今天干坏事了</div><div class="trend-count">18.1k 条动态</div></div>
+        <div class="trend-item"><div class="trend-tag"># 宠物穿衣秀</div><div class="trend-count">9.8k 条动态</div></div>
+        <div class="trend-item"><div class="trend-tag"># 萌宠治愈时刻</div><div class="trend-count">8.2k 条动态</div></div>
+      </div>
+      <div class="card rail-card">
+        <div class="rail-title">👥 推荐关注</div>
+        <div class="suggest-row"><div class="sug-av" style="background:rgba(255,133,161,0.15)">🐾</div><div class="sug-info"><div class="sug-name">宠物医生小张</div><div class="sug-bio">专业兽医·日常科普</div></div><button class="follow-btn" onclick="toggleFollow(this)">关注</button></div>
+        <div class="suggest-row"><div class="sug-av" style="background:rgba(78,205,196,0.15)">🦜</div><div class="sug-info"><div class="sug-name">七彩异域鸟</div><div class="sug-bio">鹦鹉达人·2.3k粉丝</div></div><button class="follow-btn following" onclick="toggleFollow(this)">已关注</button></div>
+        <div class="suggest-row"><div class="sug-av" style="background:rgba(199,125,255,0.15)">🐠</div><div class="sug-info"><div class="sug-name">观赏鱼世界</div><div class="sug-bio">造景·饲养·分享</div></div><button class="follow-btn" onclick="toggleFollow(this)">关注</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── ADOPT ── -->
+<div class="page" id="page-adopt">
+  <div class="adopt-hero">
+    <div class="hero-paw-deco">🐾</div>
+    <div class="adopt-hero-content">
+      <div class="hero-eyebrow">🐾 爱心领养 · 失宠寻找 · 临时寄养</div>
+      <h1>每只宠物都值得<br>一个温暖的家 🏠</h1>
+      <p>在这里找到你命中注定的毛孩子，或者帮助走失的宠物回到家人身边。</p>
+      <div class="hero-btns">
+        <button class="hero-btn-w" onclick="openPetModal()">🐾 立即领养</button>
+        <button class="hero-btn-ghost">🔍 寻找走失宠物</button>
+        <button class="hero-btn-ghost" onclick="goPage('publish')">📢 发布信息</button>
+      </div>
+    </div>
+  </div>
+  <div class="stats-strip">
+    <div class="strip-stat"><div class="strip-icon">🐾</div><div><div class="strip-num">2,847</div><div class="strip-lbl">等待领养</div></div></div>
+    <div class="strip-stat"><div class="strip-icon">🏠</div><div><div class="strip-num">12,390</div><div class="strip-lbl">成功领养</div></div></div>
+    <div class="strip-stat"><div class="strip-icon">🔍</div><div><div class="strip-num">386</div><div class="strip-lbl">寻宠信息</div></div></div>
+    <div class="strip-stat"><div class="strip-icon">❤️</div><div><div class="strip-num">98%</div><div class="strip-lbl">满意率</div></div></div>
+  </div>
+  <div class="adopt-content">
+    <div class="urgent-banner">
+      <div class="urgent-ico">🚨</div>
+      <div class="urgent-text"><div class="urgent-title">紧急救助 · 3只猫咪需要临时寄养</div><div class="urgent-desc">北京朝阳区，主人突发住院，急需有爱心家庭临时照料 1-2个月</div></div>
+      <button class="urgent-cta" onclick="openPetModal()">立即响应 →</button>
+    </div>
+    <div class="card filter-bar">
+      <div class="filter-r1"><div class="search-box"><span style="font-size:18px;">🔍</span><input type="text" placeholder="搜索品种、颜色、名字..."></div><div class="loc-box">📍 北京市</div><button class="search-btn">搜索</button></div>
+      <div class="filter-r2"><span class="filter-label">筛选：</span><div class="chip active" onclick="this.classList.toggle('active')">🐱 猫咪</div><div class="chip" onclick="this.classList.toggle('active')">🐶 狗狗</div><div class="chip" onclick="this.classList.toggle('active')">✅ 已绝育</div><div class="chip" onclick="this.classList.toggle('active')">💉 已体检</div><div class="chip" onclick="this.classList.toggle('active')">📍 3km内</div><span class="chip-clear">清除 ✕</span></div>
+    </div>
+    <div class="section-hdr"><div class="section-title">🏠 等待领养</div><div class="section-more">查看全部 →</div></div>
+    <div class="pets-grid">
+      <div class="card pet-card" onclick="openPetModal('豆豆','🐱','英短蓝猫','2岁','公','已绝育','4.2kg','北京朝阳区','豆豆温柔安静，喜欢窝在人身边睡觉。主人出国，需要温暖家庭。已完成全套疫苗和绝育。')">
+        <div class="card-img-area" style="background:linear-gradient(135deg,rgba(255,179,71,0.2),rgba(255,107,53,0.1))"><span>🐱</span><span class="card-badge badge-adopt">🏠 待领养</span><span class="card-like-btn" onclick="event.stopPropagation();toggleCardLike(this)">🤍</span><span class="card-dist">📍 1.2km</span></div>
+        <div class="card-body"><div class="card-hdr"><div class="card-name">豆豆</div><div class="card-age-tag">2岁</div></div><div class="card-breed">🐱 英短蓝猫 · 公</div><div class="card-tags"><span class="ctag ctag-green">✅ 已绝育</span><span class="ctag ctag-blue">💉 已体检</span><span class="ctag ctag-purple">😸 亲人</span></div><div class="card-desc">温柔安静，喜欢<em>窝在人身边</em>睡觉 💙</div><div class="card-footer"><div class="card-poster"><div class="poster-av" style="background:rgba(255,179,71,0.15)">👩</div><div class="poster-name">@cat_lover_sz</div></div><button class="card-btn card-btn-primary" onclick="event.stopPropagation();openPetModal()">联系领养</button></div></div>
+      </div>
+      <div class="card pet-card" onclick="openPetModal('小白','🐕','萨摩耶','1岁','母','已绝育','18kg','北京海淀区','超级活泼爱运动，见到人就摇尾巴。家里新生宝宝，希望找有院子的家庭。')">
+        <div class="card-img-area" style="background:linear-gradient(135deg,rgba(78,205,196,0.15),rgba(107,203,119,0.12))"><span>🐕</span><span class="card-badge badge-adopt">🏠 待领养</span><span class="card-like-btn" onclick="event.stopPropagation();toggleCardLike(this)">🤍</span><span class="card-dist">📍 3.5km</span></div>
+        <div class="card-body"><div class="card-hdr"><div class="card-name">小白</div><div class="card-age-tag">1岁</div></div><div class="card-breed">🐶 萨摩耶 · 母</div><div class="card-tags"><span class="ctag ctag-green">✅ 已绝育</span><span class="ctag ctag-orange">⚡ 活泼</span></div><div class="card-desc">超级活泼，<em>见到人就笑</em>！适合爱运动家庭 🌿</div><div class="card-footer"><div class="card-poster"><div class="poster-av" style="background:rgba(78,205,196,0.15)">👨</div><div class="poster-name">@xiaobai_dad</div></div><button class="card-btn card-btn-primary" onclick="event.stopPropagation();openPetModal()">联系领养</button></div></div>
+      </div>
+      <div class="card pet-card" onclick="openPetModal('咪咪','🐱','狸花猫','2岁','母','—','3.5kg','北京朝阳区','在朝阳公园附近走失，脖子有红色项圈，右耳有小缺口。重金酬谢！')">
+        <div class="card-img-area" style="background:linear-gradient(135deg,rgba(255,69,96,0.1),rgba(255,107,53,0.08))"><span>🐱</span><span class="card-badge badge-lost">😿 走失</span><span class="card-like-btn" onclick="event.stopPropagation();toggleCardLike(this)">🤍</span><span class="card-dist">📍 朝阳区</span></div>
+        <div class="card-body"><div class="card-hdr"><div class="card-name">咪咪</div><div class="card-age-tag" style="background:rgba(255,69,96,0.1);color:var(--red);">走失3天</div></div><div class="card-breed">🐱 狸花猫 · 母 · 2岁</div><div class="card-tags"><span class="ctag ctag-pink">红色项圈</span><span class="ctag ctag-orange">已芯片</span></div><div class="card-desc"><em>重金酬谢</em>，右耳有小缺口，见到请联系！</div><div class="card-footer"><div class="card-poster"><div class="poster-av" style="background:rgba(255,69,96,0.15)">😢</div><div class="poster-name">@mimi_mama</div></div><button class="card-btn card-btn-red" onclick="event.stopPropagation();openPetModal()">我看到了！</button></div></div>
+      </div>
+      <div class="card pet-card" onclick="openPetModal('棉花','🐰','荷兰侏儒兔','8个月','母','未绝育','1.2kg','北京朝阳区','超级可爱的小白兔，温顺不咬人，适合安静有耐心的家庭。')">
+        <div class="card-img-area" style="background:linear-gradient(135deg,rgba(199,125,255,0.12),rgba(255,133,161,0.15))"><span>🐰</span><span class="card-badge badge-adopt">🏠 待领养</span><span class="card-like-btn" onclick="event.stopPropagation();toggleCardLike(this)">🤍</span><span class="card-dist">📍 2.1km</span></div>
+        <div class="card-body"><div class="card-hdr"><div class="card-name">棉花</div><div class="card-age-tag">8个月</div></div><div class="card-breed">🐰 荷兰侏儒兔 · 母</div><div class="card-tags"><span class="ctag ctag-purple">🌸 温顺</span><span class="ctag ctag-blue">💉 已体检</span></div><div class="card-desc"><em>毛茸茸软团</em>，温顺不咬人，适合爱心家庭 🌸</div><div class="card-footer"><div class="card-poster"><div class="poster-av" style="background:rgba(199,125,255,0.15)">👧</div><div class="poster-name">@bunny_home</div></div><button class="card-btn card-btn-primary" onclick="event.stopPropagation();openPetModal()">联系领养</button></div></div>
+      </div>
+    </div>
+    <div class="publish-cta-bar">
+      <div class="cta-text"><div class="cta-title">📢 发布你的信息</div><div class="cta-desc">有宠物需要送养？发现走失宠物？在 PawSocial 发布，触达附近数万宠物爱好者。</div></div>
+      <div class="cta-btns"><button class="cta-btn-a" onclick="goPage('publish')">🏠 发布领养信息</button><button class="cta-btn-b" onclick="goPage('publish')">🔍 发布寻宠启示</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── MAP ── -->
+<div class="page" id="page-map">
+  <nav class="sidebar" style="z-index:501;">
+    <div class="logo"><div class="logo-icon">🐾</div><div><div class="logo-text">PawSocial</div><div class="logo-sub">宠物星球</div></div></div>
+    <div class="nav-item" data-page="feed"><span class="nav-icon">🏠</span> 首页</div>
+    <div class="nav-item" data-page="adopt"><span class="nav-icon">🐾</span> 寻找萌宠</div>
+    <div class="nav-item active" data-page="map"><span class="nav-icon">🗺️</span> 宠物地图</div>
+    <div class="nav-item" data-page="publish"><span class="nav-icon">📢</span> 发布信息</div>
+    <div class="nav-item" data-page="auth"><span class="nav-icon">👤</span> 我的主页</div>
+    <div class="sidebar-footer"><div class="user-card"><div class="uavatar">🐱</div><div><div style="font-weight:800;font-size:13px;">我的猫主子</div><div style="font-size:11px;color:var(--softbrown);">@meow_lover</div></div></div></div>
+  </nav>
+  <div style="position:fixed;left:240px;top:0;right:0;bottom:0;z-index:1;">
+    <div id="map"></div>
+    <div class="map-top-bar">
+      <div class="map-search-pill"><span style="font-size:18px;">🔍</span><input type="text" id="mapSearchInput" placeholder="搜索地点、宠物品种、宠友..." oninput="filterMapMarkers()"></div>
+      <button class="map-locate-btn" id="mapLocateBtn" onclick="locateMe()" title="定位">📍</button>
+    </div>
+    <div class="map-filter-row">
+      <div class="mfchip active" onclick="toggleMapFilter(this,'all')">🗺️ 全部</div>
+      <div class="mfchip" onclick="toggleMapFilter(this,'user')">🧑 宠友</div>
+      <div class="mfchip" onclick="toggleMapFilter(this,'adopt')">🏠 待领养</div>
+      <div class="mfchip" onclick="toggleMapFilter(this,'lost')">😿 走失</div>
+      <div class="mfchip" onclick="toggleMapFilter(this,'hospital')">🏥 医院</div>
+      <div class="mfchip" onclick="toggleMapFilter(this,'park')">🌿 遛宠</div>
+      <div class="mfchip" onclick="toggleMapFilter(this,'shop')">🛒 商店</div>
+    </div>
+    <div class="map-side-panel">
+      <div class="map-panel-card">
+        <div class="map-panel-hdr"><div class="map-panel-title">🐾 附近 <span class="map-count" id="mapNearbyCount">18</span></div><button class="map-panel-toggle" onclick="toggleMapPanel()">◀</button></div>
+        <div class="map-pet-list" id="mapPetList"></div>
+      </div>
+    </div>
+    <div class="map-stats-strip">
+      <div class="map-stat-pill"><div class="map-stat-icon">🧑</div><div><div class="map-stat-num" id="mapStatUsers">24</div><div class="map-stat-lbl">在线宠友</div></div></div>
+      <div class="map-stat-pill"><div class="map-stat-icon">🐾</div><div><div class="map-stat-num" id="mapStatPets">47</div><div class="map-stat-lbl">附近宠物</div></div></div>
+      <div class="map-stat-pill"><div class="map-stat-icon">😿</div><div><div class="map-stat-num">3</div><div class="map-stat-lbl">走失宠物</div></div></div>
+    </div>
+    <div class="map-controls">
+      <button class="map-ctrl-btn" onclick="toggleRadar(this)" title="雷达"><span>📡</span></button>
+      <button class="map-ctrl-btn" onclick="toggleHeatmap(this)" title="热力图"><span>🌡️</span></button>
+      <button class="map-ctrl-btn" onclick="toggleSatellite(this)" title="卫星图"><span>🛰️</span></button>
+    </div>
+    <div class="map-legend">
+      <div class="map-legend-title">📍 图例</div>
+      <div class="map-legend-item"><div class="map-legend-dot" style="background:var(--orange)"></div>我的位置</div>
+      <div class="map-legend-item"><div class="map-legend-dot" style="background:var(--blue)"></div>宠友</div>
+      <div class="map-legend-item"><div class="map-legend-dot" style="background:var(--green)"></div>待领养</div>
+      <div class="map-legend-item"><div class="map-legend-dot" style="background:var(--red)"></div>走失</div>
+      <div class="map-legend-item"><div class="map-legend-dot" style="background:var(--purple)"></div>遛宠</div>
+      <div class="map-legend-item"><div class="map-legend-dot" style="background:#F5A623"></div>医院</div>
+    </div>
+    <div class="map-toast" id="mapToast"></div>
+  </div>
+</div>
+
+<!-- ── PUBLISH FORM ── -->
+<div class="page" id="page-publish">
+  <div class="publish-wrap">
+    <div class="publish-container">
+      <!-- Hero -->
+      <div class="publish-hero-bar">
+        <div class="pub-hero-icon">📢</div>
+        <div class="pub-hero-text"><h2>发布信息</h2><p>领养 · 寻宠 · 救助 · 分享，触达数万宠物爱好者</p></div>
+      </div>
+      <!-- Success state -->
+      <div class="pub-success" id="pubSuccess">
+        <div class="pub-success-icon">🎉</div>
+        <div class="pub-success-title">发布成功！</div>
+        <div class="pub-success-sub">你的信息已发布，宠友们会看到它的 🐾<br>通常在 1-2 小时内收到第一条回应</div>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+          <button class="btn-primary" onclick="resetPublish()">📢 再发一条</button>
+          <button class="btn-outline" onclick="goPage('adopt')">🐾 查看寻宠页</button>
+          <button class="btn-outline" onclick="goPage('feed')">🏠 回到首页</button>
+        </div>
+      </div>
+      <!-- Form -->
+      <div id="pubFormBody">
+        <!-- Post type -->
+        <div class="form-section">
+          <div class="form-section-title">📋 发布类型</div>
+          <div class="type-selector">
+            <div class="type-card selected" onclick="selectType(this)"><div class="tc-icon">🏠</div><div class="tc-label">送养领养</div><div class="tc-desc">寻找新家庭</div></div>
+            <div class="type-card" onclick="selectType(this)"><div class="tc-icon">😿</div><div class="tc-label">寻找走失</div><div class="tc-desc">宠物走失求助</div></div>
+            <div class="type-card" onclick="selectType(this)"><div class="tc-icon">🎉</div><div class="tc-label">发现流浪</div><div class="tc-desc">捡到流浪动物</div></div>
+            <div class="type-card" onclick="selectType(this)"><div class="tc-icon">🤝</div><div class="tc-label">临时寄养</div><div class="tc-desc">短期托管</div></div>
+          </div>
+        </div>
+        <!-- Basic info -->
+        <div class="form-section">
+          <div class="form-section-title">🐾 宠物基本信息</div>
+          <div class="form-grid">
+            <div><label class="pub-label">宠物名字 *</label><input type="text" class="pub-input" placeholder="例如：豆豆、小橘" id="petName" oninput="updatePreview()"></div>
+            <div><label class="pub-label">品种 *</label>
+              <select class="pub-select" id="petBreed" onchange="updatePreview()">
+                <option value="">选择品种</option>
+                <optgroup label="🐱 猫咪"><option>英短蓝猫</option><option>布偶猫</option><option>橘猫</option><option>狸花猫</option><option>暹罗猫</option><option>缅因猫</option><option>美短猫</option><option>其他猫咪</option></optgroup>
+                <optgroup label="🐶 狗狗"><option>金毛</option><option>拉布拉多</option><option>柴犬</option><option>萨摩耶</option><option>哈士奇</option><option>泰迪/贵宾</option><option>边牧</option><option>其他狗狗</option></optgroup>
+                <optgroup label="🐰 小宠"><option>荷兰侏儒兔</option><option>金丝熊仓鼠</option><option>荷兰猪</option><option>龙猫</option><option>其他小宠</option></optgroup>
+                <optgroup label="🦜 鸟类"><option>虎皮鹦鹉</option><option>玄凤鹦鹉</option><option>非洲灰鹦鹉</option><option>其他鸟类</option></optgroup>
+                <optgroup label="🐠 其他"><option>热带鱼</option><option>爬宠</option><option>其他</option></optgroup>
+              </select>
+            </div>
+            <div><label class="pub-label">性别</label>
+              <div class="toggle-options">
+                <div class="toggle-opt selected" onclick="selectOpt(this)">公 ♂</div>
+                <div class="toggle-opt" onclick="selectOpt(this)">母 ♀</div>
+                <div class="toggle-opt" onclick="selectOpt(this)">未知</div>
+              </div>
+            </div>
+            <div><label class="pub-label">年龄</label><input type="text" class="pub-input" placeholder="例如：2岁 / 3个月" id="petAge" oninput="updatePreview()"></div>
+            <div><label class="pub-label">体重</label><input type="text" class="pub-input" placeholder="例如：4.2kg"></div>
+            <div><label class="pub-label">毛色 / 外观特征</label><input type="text" class="pub-input" placeholder="例如：蓝灰色，圆脸" id="petColor"></div>
+          </div>
+          <div style="margin-top:16px;"><label class="pub-label">健康状况</label>
+            <div class="toggle-options">
+              <div class="toggle-opt selected" onclick="selectOpt(this)">✅ 已绝育</div>
+              <div class="toggle-opt" onclick="selectOpt(this)">💉 已体检</div>
+              <div class="toggle-opt" onclick="selectOpt(this)">🔖 已芯片</div>
+              <div class="toggle-opt" onclick="selectOpt(this)">💊 定期驱虫</div>
+              <div class="toggle-opt" onclick="selectOpt(this)">🩺 健康良好</div>
+            </div>
+          </div>
+        </div>
+        <!-- Description -->
+        <div class="form-section">
+          <div class="form-section-title">📝 详细描述</div>
+          <div class="form-grid full">
+            <div>
+              <label class="pub-label">描述 * <span style="color:var(--softbrown);font-weight:600;">（性格、习惯、送养原因等）</span></label>
+              <textarea class="pub-textarea" placeholder="例如：豆豆是只温柔的英短，喜欢窝在人身边睡觉，不爱乱叫。因为主人出国工作，需要找长期领养家庭。已完成全套疫苗，体检健康..." id="petDesc" oninput="updateDesc(this)" maxlength="500"></textarea>
+              <div class="char-counter" id="descCounter">0 / 500</div>
+            </div>
+          </div>
+          <!-- Live preview -->
+          <div class="preview-card">
+            <div class="preview-card-title">👁️ 预览效果</div>
+            <div style="display:flex;gap:12px;align-items:flex-start;">
+              <div style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,var(--warm),rgba(255,179,71,0.2));display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;" id="previewEmoji">🐾</div>
+              <div>
+                <div style="font-family:'Fredoka One',cursive;font-size:17px;color:var(--dark);" id="previewName">宠物名字</div>
+                <div style="font-size:12px;color:var(--softbrown);font-weight:700;margin-top:2px;" id="previewBreed">品种 · 年龄</div>
+                <div style="font-size:12px;color:#5D3F28;font-weight:600;margin-top:6px;line-height:1.5;" id="previewDesc">描述将显示在这里...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Photos -->
+        <div class="form-section">
+          <div class="form-section-title">📸 上传照片</div>
+          <div class="upload-zone" id="uploadZone" onclick="triggerUpload()" ondragover="handleDrag(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+            <div class="upload-icon">📷</div>
+            <div class="upload-text">点击上传，或拖拽图片到此处</div>
+            <div class="upload-hint">支持 JPG、PNG、GIF · 每张最大 10MB · 最多 9 张</div>
+            <input type="file" id="fileInput" multiple accept="image/*" style="display:none" onchange="handleFiles(this.files)">
+          </div>
+          <div class="upload-preview" id="uploadPreview"></div>
+        </div>
+        <!-- Location -->
+        <div class="form-section">
+          <div class="form-section-title">📍 位置信息</div>
+          <div class="form-grid">
+            <div><label class="pub-label">城市</label>
+              <select class="pub-select"><option>北京市</option><option>上海市</option><option>广州市</option><option>深圳市</option><option>成都市</option><option>杭州市</option><option>武汉市</option><option>其他城市</option></select>
+            </div>
+            <div><label class="pub-label">详细地址</label><input type="text" class="pub-input" placeholder="例如：朝阳区三里屯附近"></div>
+          </div>
+          <div style="margin-top:14px;"><label class="pub-label">在地图上标记位置</label>
+            <div style="border-radius:14px;overflow:hidden;border:2px solid rgba(139,94,60,0.15);margin-top:6px;">
+              <div id="miniMap" style="height:180px;"></div>
+            </div>
+          </div>
+        </div>
+        <!-- Contact -->
+        <div class="form-section">
+          <div class="form-section-title">📞 联系方式</div>
+          <div style="margin-bottom:14px;"><label class="pub-label">联系偏好</label>
+            <div class="contact-methods">
+              <div class="contact-method active" onclick="this.classList.toggle('active')">💬 PawSocial 私信</div>
+              <div class="contact-method" onclick="this.classList.toggle('active')">📱 手机</div>
+              <div class="contact-method" onclick="this.classList.toggle('active')">🟢 微信</div>
+              <div class="contact-method" onclick="this.classList.toggle('active')">📧 邮件</div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div><label class="pub-label">联系电话 <span style="color:var(--softbrown);font-weight:600;">（选填）</span></label><input type="text" class="pub-input" placeholder="输入手机号"></div>
+            <div><label class="pub-label">微信号 <span style="color:var(--softbrown);font-weight:600;">（选填）</span></label><input type="text" class="pub-input" placeholder="输入微信号"></div>
+          </div>
+          <div style="margin-top:14px;"><label class="pub-label">领养要求 <span style="color:var(--softbrown);font-weight:600;">（选填）</span></label><textarea class="pub-textarea" placeholder="例如：需要有养宠经验，家里不能有其他猫，需要定期发送宠物状态照片..." style="min-height:80px;"></textarea></div>
+        </div>
+        <!-- Submit -->
+        <div class="form-section">
+          <div class="form-section-title">🚀 发布设置</div>
+          <div style="margin-bottom:16px;"><label class="pub-label">信息有效期</label>
+            <div class="toggle-options">
+              <div class="toggle-opt" onclick="selectOpt(this)">7天</div>
+              <div class="toggle-opt selected" onclick="selectOpt(this)">30天</div>
+              <div class="toggle-opt" onclick="selectOpt(this)">90天</div>
+              <div class="toggle-opt" onclick="selectOpt(this)">长期有效</div>
+            </div>
+          </div>
+          <div class="form-tips">
+            💡 <strong>发布小贴士：</strong>上传清晰正面照片可以提高关注度 · 描述越详细越容易匹配合适的家庭 · 发布后可在"我的发布"中随时修改或删除
+          </div>
+          <div class="form-submit-area" style="margin-top:20px;">
+            <button class="form-save-btn" onclick="saveDraft()">💾 保存草稿</button>
+            <button class="form-submit-btn" onclick="submitForm()">🐾 立即发布</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end main-content -->
+
+<!-- ════════ MOBILE NAV ════════ -->
+<nav class="mob-nav">
+  <button class="mob-btn active" onclick="goPage('feed')"><span class="micon">🏠</span>首页</button>
+  <button class="mob-btn" onclick="goPage('adopt')"><span class="micon">🐾</span>寻宠</button>
+  <button class="mob-btn" onclick="goPage('map')"><span class="micon">🗺️</span>地图</button>
+  <button class="mob-btn" onclick="goPage('publish')"><span class="micon">📢</span>发布</button>
+  <button class="mob-btn" onclick="goPage('auth')"><span class="micon">👤</span>我的</button>
+</nav>
+
+<!-- ════════ PET MODAL ════════ -->
+<div class="modal-overlay" id="petModal" onclick="closeModal(event)">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="closePetModal()">✕</button>
+    <div class="modal-pet-img" id="mEmoji">🐱</div>
+    <div class="modal-title" id="mName">豆豆</div>
+    <div class="modal-subtitle" id="mSub">英短蓝猫 · 2岁 · 公 · 北京</div>
+    <div class="modal-info-grid">
+      <div class="mii"><div class="mii-label">品种</div><div class="mii-val" id="mBreed">英短蓝猫</div></div>
+      <div class="mii"><div class="mii-label">年龄</div><div class="mii-val" id="mAge">2岁</div></div>
+      <div class="mii"><div class="mii-label">性别</div><div class="mii-val" id="mGender">公 · 已绝育</div></div>
+      <div class="mii"><div class="mii-label">体重</div><div class="mii-val" id="mWeight">4.2kg</div></div>
+      <div class="mii"><div class="mii-label">位置</div><div class="mii-val" id="mLoc">北京朝阳区</div></div>
+      <div class="mii"><div class="mii-label">健康</div><div class="mii-val">✅ 已体检</div></div>
+    </div>
+    <div class="modal-story" id="mStory">豆豆温柔安静，喜欢窝在人身边睡觉。</div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-outline" onclick="closePetModal()">💬 询问更多</button>
+      <button class="modal-btn modal-btn-primary" onclick="applyAdopt()">🐾 申请领养</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// PAGE ROUTER
+// ══════════════════════════════════════════
+let currentPage = 'feed';
+let mapInitialized = false;
+let miniMapInitialized = false;
+
+function goPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  // nav highlight
+  document.querySelectorAll('.nav-item').forEach(n => {
+    n.classList.toggle('active', n.dataset.page === page);
+  });
+  document.querySelectorAll('.mob-btn').forEach((b,i) => {
+    const pages = ['feed','adopt','map','publish','auth'];
+    b.classList.toggle('active', pages[i] === page);
+  });
+  currentPage = page;
+  if (page === 'map' && !mapInitialized) { initMap(); mapInitialized = true; }
+  if (page === 'publish' && !miniMapInitialized) { setTimeout(initMiniMap, 200); miniMapInitialized = true; }
+  window.scrollTo(0,0);
+}
+
+// nav-item clicks
+document.querySelectorAll('.nav-item[data-page]').forEach(item => {
+  item.addEventListener('click', () => goPage(item.dataset.page));
+});
+
+// init to feed
+goPage('feed');
+
+// ══════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════
+function switchAuthMode(mode) {
+  const btns = document.querySelectorAll('.auth-toggle-btn');
+  document.getElementById('authLoginForm').style.display = mode==='login'?'block':'none';
+  document.getElementById('authRegForm').style.display = mode==='register'?'block':'none';
+  btns[0].classList.toggle('active', mode==='login');
+  btns[1].classList.toggle('active', mode==='register');
+}
+function togglePw(id, btn) {
+  const inp = document.getElementById(id);
+  inp.type = inp.type==='password' ? 'text' : 'password';
+  btn.textContent = inp.type==='password' ? '👁️' : '🙈';
+}
+function checkStrength(inp) {
+  const v = inp.value, fill = document.getElementById('sBar'), txt = document.getElementById('sText');
+  let s = 0;
+  if(v.length>=8)s++; if(/[A-Z]/.test(v))s++; if(/[0-9]/.test(v))s++; if(/[^A-Za-z0-9]/.test(v))s++;
+  const lvl = v.length===0?0:Math.min(s+1,4);
+  const cfg = [{w:'0%',c:'transparent',l:'输入密码查看强度'},{w:'25%',c:'#FF4560',l:'强度：弱'},{w:'50%',c:'#FFB347',l:'强度：一般'},{w:'75%',c:'#4ECDC4',l:'强度：较强'},{w:'100%',c:'#6BCB77',l:'强度：很强 ✓'}];
+  fill.style.width=cfg[lvl].w; fill.style.background=cfg[lvl].c; txt.textContent=cfg[lvl].l;
+}
+function handleLogin() {
+  const btn = document.querySelector('#authLoginForm .submit-btn');
+  btn.textContent='登录中...'; btn.style.background='#C68B5A';
+  setTimeout(()=>{ document.getElementById('authLoginForm').style.display='none'; document.querySelector('.auth-toggle-row').style.display='none'; document.getElementById('authSuccess').style.display='block'; }, 1200);
+}
+function handleRegister() {
+  const btn = document.querySelector('#authRegForm .submit-btn');
+  btn.textContent='注册中...'; btn.style.background='#C68B5A';
+  setTimeout(()=>{ document.getElementById('authRegForm').style.display='none'; document.querySelector('.auth-toggle-row').style.display='none'; document.getElementById('authSuccess').style.display='block'; }, 1200);
+}
+
+// ══════════════════════════════════════════
+// FEED
+// ══════════════════════════════════════════
+function switchFeedTab(el) { document.querySelectorAll('.ftab').forEach(t=>t.classList.remove('active')); el.classList.add('active'); }
+function toggleLikePost(btn) { btn.classList.toggle('liked'); btn.style.transform='scale(1.2)'; setTimeout(()=>btn.style.transform='',200); }
+function toggleFollow(btn) { btn.classList.toggle('following'); btn.textContent = btn.classList.contains('following')?'已关注':'关注'; }
+
+// ══════════════════════════════════════════
+// ADOPT MODAL
+// ══════════════════════════════════════════
+function toggleCardLike(el) {
+  el.classList.toggle('liked'); el.textContent = el.classList.contains('liked')?'❤️':'🤍';
+  el.style.transform='scale(1.3)'; setTimeout(()=>el.style.transform='',200);
+}
+function openPetModal(name,emoji,breed,age,gender,spayed,weight,loc,story) {
+  if(name){ document.getElementById('mEmoji').textContent=emoji||'🐾'; document.getElementById('mName').textContent=name; document.getElementById('mSub').textContent=`${breed} · ${age} · ${gender} · ${loc}`; document.getElementById('mBreed').textContent=breed; document.getElementById('mAge').textContent=age; document.getElementById('mGender').textContent=`${gender} · ${spayed}`; document.getElementById('mWeight').textContent=weight; document.getElementById('mLoc').textContent=loc; document.getElementById('mStory').textContent=story; }
+  document.getElementById('petModal').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closePetModal() { document.getElementById('petModal').classList.remove('open'); document.body.style.overflow=''; }
+function closeModal(e) { if(e.target===document.getElementById('petModal')) closePetModal(); }
+function applyAdopt() {
+  document.querySelector('.modal-box').innerHTML=`<div style="text-align:center;padding:20px 0"><div style="font-size:60px;animation:bounce 0.5s ease">🎉</div><div style="font-family:'Fredoka One',cursive;font-size:24px;margin:14px 0 8px">申请已提交！</div><div style="font-size:14px;color:var(--softbrown);font-weight:700;margin-bottom:22px">发布者24小时内会联系你<br>请保持私信畅通 💌</div><button onclick="closePetModal()" style="background:linear-gradient(135deg,var(--orange),var(--peach));color:white;border:none;border-radius:14px;padding:13px 32px;font-family:'Nunito',sans-serif;font-weight:900;font-size:15px;cursor:pointer;">太好了！</button></div>`;
+}
+
+// ══════════════════════════════════════════
+// PUBLISH FORM
+// ══════════════════════════════════════════
+const emojiMap = {'英短蓝猫':'🐱','布偶猫':'🐱','橘猫':'😸','狸花猫':'🐱','金毛':'🐶','拉布拉多':'🐶','柴犬':'🐶','萨摩耶':'🐕','荷兰侏儒兔':'🐰','金丝熊仓鼠':'🐹','非洲灰鹦鹉':'🦜','虎皮鹦鹉':'🦜','热带鱼':'🐠'};
+function selectType(el) { document.querySelectorAll('.type-card').forEach(c=>c.classList.remove('selected')); el.classList.add('selected'); }
+function selectOpt(el) {
+  const siblings = el.parentElement.querySelectorAll('.toggle-opt');
+  const isMulti = el.parentElement.classList.contains('multi');
+  if(!isMulti) siblings.forEach(s=>s.classList.remove('selected'));
+  el.classList.toggle('selected');
+}
+function updatePreview() {
+  const name = document.getElementById('petName').value || '宠物名字';
+  const breed = document.getElementById('petBreed').value || '品种';
+  const age = document.getElementById('petAge').value || '年龄';
+  document.getElementById('previewName').textContent = name;
+  document.getElementById('previewBreed').textContent = `${breed} · ${age}`;
+  document.getElementById('previewEmoji').textContent = emojiMap[breed] || '🐾';
+}
+function updateDesc(el) {
+  const len = el.value.length, max = 500;
+  const counter = document.getElementById('descCounter');
+  counter.textContent = `${len} / ${max}`;
+  counter.className = 'char-counter' + (len>max?'over':len>max*0.8?' warn':'');
+  document.getElementById('previewDesc').textContent = el.value.slice(0,80) + (el.value.length>80?'...':'') || '描述将显示在这里...';
+}
+function triggerUpload() { document.getElementById('fileInput').click(); }
+function handleDrag(e) { e.preventDefault(); document.getElementById('uploadZone').classList.add('dragover'); }
+function handleDragLeave(e) { document.getElementById('uploadZone').classList.remove('dragover'); }
+function handleDrop(e) { e.preventDefault(); document.getElementById('uploadZone').classList.remove('dragover'); handleFiles(e.dataTransfer.files); }
+const demoEmojis=['🐱','🐶','🐰','🐹','😸','🐕'];
+function handleFiles(files) {
+  const preview = document.getElementById('uploadPreview');
+  Array.from(files).slice(0,9-preview.children.length).forEach((f,i)=>{
+    const div = document.createElement('div');
+    div.className='preview-thumb';
+    div.style.background=`linear-gradient(135deg,rgba(255,179,71,0.15),rgba(255,107,53,0.1))`;
+    div.innerHTML=`${demoEmojis[i%6]}<div class="preview-remove" onclick="this.parentElement.remove()">✕</div>`;
+    preview.appendChild(div);
+  });
+}
+function submitForm() {
+  const btn = document.querySelector('.form-submit-btn');
+  btn.textContent='发布中...'; btn.style.background='#C68B5A';
+  setTimeout(()=>{ document.getElementById('pubFormBody').style.display='none'; document.getElementById('pubSuccess').style.display='block'; window.scrollTo(0,0); },1400);
+}
+function saveDraft() { const btn=document.querySelector('.form-save-btn'); btn.textContent='✅ 已保存'; setTimeout(()=>btn.textContent='💾 保存草稿',2000); }
+function resetPublish() { document.getElementById('pubFormBody').style.display='block'; document.getElementById('pubSuccess').style.display='none'; document.querySelector('.form-submit-btn').textContent='🐾 立即发布'; document.querySelector('.form-submit-btn').style.background=''; window.scrollTo(0,0); }
+function initMiniMap() {
+  const mm = L.map('miniMap',{zoomControl:false,attributionControl:false}).setView([39.9042,116.4074],14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(mm);
+  let miniPin = null;
+  mm.on('click',e=>{ if(miniPin)mm.removeLayer(miniPin); miniPin=L.marker(e.latlng).addTo(mm); });
+}
+
+// ══════════════════════════════════════════
+// MAP
+// ══════════════════════════════════════════
+let leafMap, markersLayer, myMarker, radarCircle, heatCircles=[], currentTile='normal', mapFilter='all', mapMarkers=[];
+let mapUserLat=39.9042, mapUserLng=116.4074;
+const tileLayers={};
+
+const mapData=[
+  {id:1,type:'user',emoji:'🐱',name:'小橘的妈妈',sub:'英短 · 在线',lat:39.9090,lng:116.4130,color:'#4ECDC4',status:'online'},
+  {id:2,type:'user',emoji:'🐶',name:'大黄铲屎官',sub:'金毛 · 在线',lat:39.9010,lng:116.4200,color:'#4ECDC4',status:'online'},
+  {id:3,type:'user',emoji:'🐰',name:'棉花糖爸爸',sub:'荷兰猪 · 在线',lat:39.9060,lng:116.3990,color:'#4ECDC4',status:'online'},
+  {id:4,type:'adopt',emoji:'🐱',name:'豆豆',sub:'英短 · 待领养',lat:39.9050,lng:116.4160,color:'#6BCB77',status:'adopt'},
+  {id:5,type:'adopt',emoji:'🐕',name:'小白',sub:'萨摩耶 · 待领养',lat:39.9100,lng:116.4080,color:'#6BCB77',status:'adopt'},
+  {id:6,type:'lost',emoji:'🐱',name:'咪咪',sub:'走失 · 朝阳公园',lat:39.9035,lng:116.4180,color:'#FF4560',status:'lost'},
+  {id:7,type:'lost',emoji:'🐶',name:'旺财',sub:'走失 · 中关村',lat:39.9080,lng:116.3950,color:'#FF4560',status:'lost'},
+  {id:8,type:'hospital',emoji:'🏥',name:'爱心动物医院',sub:'24小时急诊',lat:39.9065,lng:116.4120,color:'#F5A623',status:'open'},
+  {id:9,type:'hospital',emoji:'💊',name:'萌宠药店',sub:'宠物用品',lat:39.8975,lng:116.4060,color:'#F5A623',status:'open'},
+  {id:10,type:'park',emoji:'🌿',name:'朝阳公园遛宠区',sub:'6:00-22:00开放',lat:39.9115,lng:116.4170,color:'#C77DFF',status:'open'},
+  {id:11,type:'shop',emoji:'🛒',name:'宠物星球旗舰店',sub:'粮食用品',lat:39.9045,lng:116.4085,color:'#5B7FFF',status:'open'},
+  {id:12,type:'shop',emoji:'✂️',name:'毛孩子美容院',sub:'洗澡剪毛',lat:39.9090,lng:116.4200,color:'#5B7FFF',status:'open'},
+];
+
+function initMap() {
+  leafMap = L.map('map',{zoomControl:false,attributionControl:true}).setView([mapUserLat,mapUserLng],14);
+  tileLayers.normal = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19});
+  tileLayers.satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:19});
+  tileLayers.normal.addTo(leafMap);
+  L.control.zoom({position:'bottomright'}).addTo(leafMap);
+  markersLayer = L.layerGroup().addTo(leafMap);
+  placeMyMarker(mapUserLat,mapUserLng);
+  renderMapMarkers();
+  animateCounter(document.getElementById('mapStatUsers'),24);
+  animateCounter(document.getElementById('mapStatPets'),47);
+  setInterval(()=>{ mapData.filter(p=>p.status==='online').forEach(p=>{p.lat+=(Math.random()-0.5)*0.0005;p.lng+=(Math.random()-0.5)*0.0005;}); renderMapMarkers(); }, 8000);
+}
+
+function mapCalcDist(lat,lng){
+  const R=6371000,dLat=(lat-mapUserLat)*Math.PI/180,dLng=(lng-mapUserLng)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(mapUserLat*Math.PI/180)*Math.cos(lat*Math.PI/180)*Math.sin(dLng/2)**2;
+  const d=R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  return d<1000?Math.round(d)+'m':(d/1000).toFixed(1)+'km';
+}
+
+function makeMapIcon(p){
+  return L.divIcon({html:`<div class="map-marker-wrap"><div class="map-marker-bubble" style="background:${p.color}"><span>${p.emoji}</span>${p.status==='lost'?'<div class="map-marker-status" style="background:#FF4560">!</div>':p.status==='adopt'?'<div class="map-marker-status" style="background:#6BCB77">🏠</div>':''}</div><div class="map-marker-tail" style="border-top-color:${p.color}"></div></div>`,className:'',iconSize:[42,54],iconAnchor:[21,54],popupAnchor:[0,-54]});
+}
+
+function makePopup(p){
+  const tagMap={user:`<span class="popup-tag" style="background:rgba(78,205,196,0.15);color:#0A6A67">👤 宠友</span>`,adopt:`<span class="popup-tag" style="background:rgba(107,203,119,0.15);color:#2A7A38">🏠 待领养</span>`,lost:`<span class="popup-tag" style="background:rgba(255,69,96,0.12);color:#cc0022">🆘 走失</span>`,hospital:`<span class="popup-tag" style="background:rgba(245,166,35,0.15);color:#7A5500">🏥 医院</span>`,park:`<span class="popup-tag" style="background:rgba(199,125,255,0.12);color:#5A00AA">🌿 遛宠</span>`,shop:`<span class="popup-tag" style="background:rgba(91,127,255,0.12);color:#1A30AA">🛒 商店</span>`};
+  const btnText={user:'💬 打招呼',adopt:'🐾 申请领养',lost:'📞 我看到了',hospital:'📋 查看详情',park:'🗺️ 导航',shop:'🛍️ 查看商品'};
+  const dist=mapCalcDist(p.lat,p.lng);
+  return `<div class="popup-inner"><div class="popup-img" style="background:linear-gradient(135deg,${p.color}22,${p.color}11)">${p.emoji}</div><div class="popup-body"><div class="popup-name">${p.name}</div><div class="popup-sub">${p.sub} · 📍 ${dist}</div><div class="popup-tags">${tagMap[p.type]||''}${p.status==='online'?'<span class="popup-tag" style="background:rgba(107,203,119,0.15);color:#2A7A38">🟢 在线</span>':''}</div><button class="popup-btn" onclick="mapShowToast('已发送！')">${btnText[p.type]||'查看'}</button></div></div>`;
+}
+
+function renderMapMarkers(filter='all',search=''){
+  if(!leafMap) return;
+  markersLayer.clearLayers(); mapMarkers=[];
+  const filtered=mapData.filter(p=>(filter==='all'||p.type===filter)&&(!search||p.name.includes(search)||p.sub.includes(search)));
+  filtered.forEach(p=>{
+    const m=L.marker([p.lat,p.lng],{icon:makeMapIcon(p)}).bindPopup(makePopup(p),{maxWidth:220}).on('click',()=>highlightMapRow(p.id));
+    markersLayer.addLayer(m); mapMarkers.push({p,m});
+  });
+  renderMapList(filtered);
+  document.getElementById('mapNearbyCount').textContent=filtered.length;
+}
+
+function renderMapList(data){
+  const colorMap={user:'rgba(78,205,196,0.15)',adopt:'rgba(107,203,119,0.15)',lost:'rgba(255,69,96,0.1)',hospital:'rgba(245,166,35,0.15)',park:'rgba(199,125,255,0.12)',shop:'rgba(91,127,255,0.12)'};
+  const badgeCls={user:'mprb-on',adopt:'mprb-adopt',lost:'mprb-lost'};
+  const badgeTxt={user:'在线',adopt:'待领养',lost:'走失'};
+  document.getElementById('mapPetList').innerHTML=data.map(p=>`
+    <div class="map-pet-row" id="mrow-${p.id}" onclick="mapFlyTo(${p.id})">
+      <div class="mpr-emoji" style="background:${colorMap[p.type]||'var(--warm)'}">${p.emoji}</div>
+      <div class="mpr-info"><div class="mpr-name">${p.name}</div><div class="mpr-sub">${p.sub}</div></div>
+      <div class="mpr-dist">${mapCalcDist(p.lat,p.lng)}</div>
+      ${badgeCls[p.type]?`<div class="mpr-badge ${badgeCls[p.type]}">${badgeTxt[p.type]}</div>`:''}
+    </div>`).join('');
+}
+
+function mapFlyTo(id){
+  const e=mapMarkers.find(x=>x.p.id===id); if(!e)return;
+  leafMap.flyTo([e.p.lat,e.p.lng],16,{duration:0.8});
+  setTimeout(()=>e.m.openPopup(),900);
+  highlightMapRow(id);
+}
+function highlightMapRow(id){
+  document.querySelectorAll('.map-pet-row').forEach(r=>r.classList.remove('highlighted'));
+  const r=document.getElementById('mrow-'+id);
+  if(r){r.classList.add('highlighted');r.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+function filterMapMarkers(){ const v=document.getElementById('mapSearchInput').value; renderMapMarkers(mapFilter,v); }
+function toggleMapFilter(el,type){ document.querySelectorAll('.mfchip').forEach(c=>c.classList.remove('active')); el.classList.add('active'); mapFilter=type; renderMapMarkers(type,document.getElementById('mapSearchInput').value); }
+let mapPanelOpen=true;
+function toggleMapPanel(){ mapPanelOpen=!mapPanelOpen; document.querySelector('.map-panel-card').style.maxHeight=mapPanelOpen?'':'52px'; document.querySelector('.map-panel-toggle').textContent=mapPanelOpen?'◀':'▶'; }
+function placeMyMarker(lat,lng){
+  if(myMarker)leafMap.removeLayer(myMarker);
+  myMarker=L.marker([lat,lng],{icon:L.divIcon({html:'<div class="loc-pulse"></div>',className:'',iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:1000}).bindPopup('<div style="padding:10px;text-align:center;font-family:Nunito,sans-serif;font-weight:800"><div style="font-size:28px">🏠</div><div>我在这里</div></div>').addTo(leafMap);
+}
+function locateMe(){
+  const btn=document.getElementById('mapLocateBtn'); btn.classList.add('locating'); btn.textContent='⏳';
+  const done=(lat,lng)=>{ mapUserLat=lat;mapUserLng=lng; placeMyMarker(lat,lng); leafMap.flyTo([lat,lng],15,{duration:1.2}); btn.classList.remove('locating');btn.textContent='📍'; mapShowToast('📍 已定位！'); renderMapMarkers(mapFilter); };
+  if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>done(p.coords.latitude,p.coords.longitude),()=>done(mapUserLat,mapUserLng),{enableHighAccuracy:true,timeout:8000});
+  else done(mapUserLat,mapUserLng);
+}
+function toggleRadar(btn){ btn.classList.toggle('active'); if(btn.classList.contains('active')){radarCircle=L.circle([mapUserLat,mapUserLng],{radius:1500,color:'rgba(255,107,53,0.8)',weight:2,fillColor:'rgba(255,107,53,0.06)',fillOpacity:1,dashArray:'6,4'}).addTo(leafMap);mapShowToast('📡 雷达开启·1.5km范围');}else{if(radarCircle){leafMap.removeLayer(radarCircle);radarCircle=null;}} }
+function toggleHeatmap(btn){ btn.classList.toggle('active'); if(btn.classList.contains('active')){[[39.9115,116.4170],[39.9042,116.4074],[39.9090,116.4130]].forEach((pt,i)=>{const c=L.circle(pt,{radius:400-i*80,color:'none',fillColor:`rgba(255,107,53,${0.12-i*0.03})`,fillOpacity:1}).addTo(leafMap);heatCircles.push(c);});mapShowToast('🌡️ 热力图开启');}else{heatCircles.forEach(c=>leafMap.removeLayer(c));heatCircles=[];} }
+function toggleSatellite(btn){ btn.classList.toggle('active'); if(currentTile==='normal'){leafMap.removeLayer(tileLayers.normal);tileLayers.satellite.addTo(leafMap);currentTile='satellite';mapShowToast('🛰️ 卫星图');}else{leafMap.removeLayer(tileLayers.satellite);tileLayers.normal.addTo(leafMap);currentTile='normal';mapShowToast('🗺️ 普通地图');} }
+let mapToastTimer;
+function mapShowToast(msg){ const t=document.getElementById('mapToast');t.textContent=msg;t.classList.add('show');clearTimeout(mapToastTimer);mapToastTimer=setTimeout(()=>t.classList.remove('show'),2500); }
+function animateCounter(el,end,dur=1500){ let s=0,step=end/(dur/16);const tick=()=>{s=Math.min(s+step,end);el.textContent=Math.round(s);if(s<end)requestAnimationFrame(tick);};requestAnimationFrame(tick); }
+</script>
+</body>
+</html>
